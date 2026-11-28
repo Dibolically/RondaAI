@@ -4,7 +4,9 @@ import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Camera,
+  Check,
   CheckCircle2,
+  Circle,
   Compass,
   Languages,
   PhoneCall,
@@ -24,6 +26,12 @@ interface Props {
 
 const LANG_CYCLE: OwnerLanguage[] = ["BM", "EN", "ZH", "TA"];
 
+const SECTOR_LABEL: Record<"LICENCE" | "SIGNBOARD" | "HYGIENE", string> = {
+  LICENCE: "Licence",
+  SIGNBOARD: "Signboard",
+  HYGIENE: "Hygiene",
+};
+
 export function MosaicoBadgeBezel({
   session,
   onSnap,
@@ -36,7 +44,6 @@ export function MosaicoBadgeBezel({
 
   useEffect(() => {
     if (session.lastHaptic === "NONE") return;
-    setBuzzing(true);
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       if (session.lastHaptic === "DOUBLE_SHAKY_WARN") {
         navigator.vibrate([90, 60, 90]);
@@ -46,8 +53,12 @@ export function MosaicoBadgeBezel({
         navigator.vibrate(140);
       }
     }
-    const t = setTimeout(() => setBuzzing(false), 650);
-    return () => clearTimeout(t);
+    const startTimer = setTimeout(() => setBuzzing(true), 0);
+    const stopTimer = setTimeout(() => setBuzzing(false), 650);
+    return () => {
+      clearTimeout(startTimer);
+      clearTimeout(stopTimer);
+    };
   }, [session.lastHapticAt, session.lastHaptic]);
 
   const hud = session.badgeHud;
@@ -58,34 +69,34 @@ export function MosaicoBadgeBezel({
 
   const accentClasses =
     hud === "AMBER_WAIT_PHOTO" || hud === "HOLD_STEADY"
-      ? "border-amber-400 bg-amber-50/90 text-amber-950"
+      ? "border-amber-500/45 bg-amber-500/[0.09] text-amber-950"
       : hud === "GREEN_LOCKED"
-      ? "border-emerald-400 bg-emerald-50/90 text-emerald-950"
+      ? "border-emerald-600/35 bg-emerald-500/[0.08] text-emerald-950"
       : hud === "SUPERVISOR_LIVE"
-      ? "border-rose-400 bg-rose-50/90 text-rose-950"
-      : "border-[#E2DFD7] bg-white text-[#141413]";
+      ? "border-rose-600/35 bg-rose-500/[0.08] text-rose-950"
+      : "border-[#141413]/[0.1] bg-white text-[#141413]";
 
   return (
     <div className="flex flex-col items-center">
-      {/* Outer ESP-Mosaico Physical Hardware Chassis (Warm Anodized Alabaster) */}
+      {/* Outer ESP-Mosaico Physical Hardware Chassis */}
       <div
-        className={`relative rounded-[2.2rem] bg-gradient-to-b from-[#FAF9F6] via-[#EFECE5] to-[#E3DFD6] p-3.5 shadow-[0_20px_50px_rgba(20,20,19,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] border border-white/90 transition-transform duration-150 ${
-          buzzing ? "scale-[1.02] ring-4 ring-[#FF4C01]/40" : ""
+        className={`relative rounded-[28px] bg-gradient-to-b from-[#FAF8F4] to-[#E9E5DC] p-3.5 shadow-[0_14px_32px_-10px_rgba(20,20,19,0.16)] transition-transform duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          buzzing ? "scale-[1.015] ring-2 ring-[#FF4C01]/50" : ""
         }`}
       >
         {/* Left H2 Detachable OV3640 Camera Module Tab */}
         <div
-          title="Left H2 Expansion Slot — OV3640 DVP Camera + LED Flash"
-          className="absolute -left-5 top-12 w-5 h-24 rounded-l-xl bg-[#1C1C1A] border-y border-l border-[#343431] flex flex-col items-center justify-center gap-2 shadow-md"
+          title="Left H2 Expansion Slot — OV3640 DVP Camera and LED Flash"
+          className="absolute -left-5 top-12 w-5 h-24 rounded-l-lg bg-[#1A1A18] flex flex-col items-center justify-center gap-2"
         >
-          <div className="w-3 h-3 rounded-full bg-[#141413] ring-2 ring-[#FF4C01] shadow-inner" />
+          <div className="w-3 h-3 rounded-full bg-[#141413] ring-2 ring-[#FF4C01]" />
           <div
-            className={`w-2 h-2 rounded-full ${
+            className={`w-2 h-2 rounded-full transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
               busy
-                ? "bg-[#FF4C01] animate-ping"
+                ? "bg-[#FF4C01]"
                 : session.deviceOnline
-                ? "bg-emerald-400"
-                : "bg-amber-200/70"
+                ? "bg-[#10B981]"
+                : "bg-[#A8A29E]"
             }`}
           />
           <span className="text-[7px] font-mono tracking-wider text-[#B8B4AC] [writing-mode:vertical-rl] rotate-180">
@@ -93,46 +104,42 @@ export function MosaicoBadgeBezel({
           </span>
         </div>
 
-        {/* Top Hardware Label */}
-        <div className="flex items-center justify-between px-2 pb-2 text-[10px] font-mono font-semibold text-[#6B6862] tabular-nums">
-          <span className="tracking-wider">ESP-MOSAICO · S31</span>
+        {/* Top Hardware Telemetry Bar */}
+        <div className="flex items-center justify-between px-2 pb-2 text-[10px] font-mono font-medium text-[#5C5953] tabular-nums">
+          <span>ESP-MOSAICO · S31</span>
           <span className="flex items-center gap-1.5 text-[#141413]">
             <span
               className={`inline-block w-1.5 h-1.5 rounded-full ${
-                session.deviceOnline
-                  ? "bg-[#059669] animate-pulse"
-                  : "bg-[#FF4C01]"
+                session.deviceOnline ? "bg-[#059669]" : "bg-[#FF4C01]"
               }`}
             />
             {session.deviceOnline
-              ? session.deviceInfo?.ip || "WI-FI LIVE"
+              ? session.deviceInfo?.ip || "WI-FI"
               : session.officerBadgeId}
           </span>
         </div>
 
-        {/* 2.16" 480x480 Square AMOLED Screen (Swiss Warm White #F6F6F3) */}
-        <div className="w-[310px] h-[310px] rounded-[1.25rem] bg-[#F6F6F3] ring-[3px] ring-[#141413] border border-[#2C2C2A] p-3 flex flex-col justify-between text-[#141413] overflow-hidden relative shadow-inner">
+        {/* 2.16" 480x480 Square AMOLED Screen */}
+        <div className="w-[304px] h-[304px] rounded-2xl bg-[#F6F4EE] ring-[3px] ring-[#141413] p-3 flex flex-col justify-between text-[#141413] overflow-hidden relative">
           {/* Status Bar */}
-          <div className="flex items-center justify-between text-[10px] font-mono text-[#6B6862] tabular-nums">
+          <div className="flex items-center justify-between text-[10px] font-mono text-[#5C5953] tabular-nums">
             <span
               className={`flex items-center gap-1 font-semibold ${
-                session.agoraAgentRunning ? "text-[#059669]" : "text-[#FF4C01]"
+                session.agoraAgentRunning ? "text-[#047857]" : "text-[#C83800]"
               }`}
             >
               <Wifi className="w-3 h-3" />
-              {session.agoraAgentRunning ? "AI LIVE" : "WI-FI IOT"}
+              {session.agoraAgentRunning ? "AI" : "IOT"}
             </span>
             <span className="flex items-center gap-1 text-[#141413] font-medium">
               <Compass className="w-3 h-3 text-[#FF4C01]" />
               {tel.compassDeg}° {tel.compassCardinal} ·{" "}
               {tel.pitchDeg >= 0 ? `+${tel.pitchDeg}°` : `${tel.pitchDeg}°`}
             </span>
-            <span className="text-[#6B6862]">
-              {session.deviceInfo?.language || "EN"}
-            </span>
+            <span>{session.deviceInfo?.language || "EN"}</span>
           </div>
 
-          {/* 3-Sector Inspection Checklist Pills */}
+          {/* 3-Sector Inspection Indicators */}
           <div className="grid grid-cols-3 gap-1.5 my-1">
             {(["LICENCE", "SIGNBOARD", "HYGIENE"] as const).map((cat) => {
               const item = session.checklist[cat];
@@ -142,61 +149,68 @@ export function MosaicoBadgeBezel({
               return (
                 <div
                   key={cat}
-                  className={`rounded-xl px-1.5 py-1.5 text-center border text-[10px] font-bold tracking-tight transition-all ${
+                  className={`rounded-lg px-1.5 py-1.5 text-center border text-[11px] font-semibold transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     item.checked
-                      ? "bg-emerald-50 border-emerald-300 text-[#059669]"
+                      ? "bg-emerald-500/[0.1] border-emerald-600/25 text-[#047857]"
                       : hasPending
-                      ? "bg-amber-50 border-amber-400 text-[#D97706] animate-pulse"
-                      : "bg-[#ECEAE4] border-[#DDD9D0] text-[#6B6862]"
+                      ? "bg-amber-500/[0.12] border-amber-600/30 text-[#9A5200]"
+                      : "bg-[#ECE9E1] border-[#141413]/[0.08] text-[#5C5953]"
                   }`}
                 >
-                  <div className="truncate">{cat}</div>
-                  <div className="text-[9px] font-mono mt-0.5">
-                    {item.checked
-                      ? "✓ BOUND"
-                      : hasPending
-                      ? "! WAIT"
-                      : "○ OPEN"}
+                  <div className="truncate">{SECTOR_LABEL[cat]}</div>
+                  <div className="mt-0.5 flex items-center justify-center gap-1 text-[10px] font-medium">
+                    {item.checked ? (
+                      <>
+                        <Check className="w-2.5 h-2.5" />
+                        <span>Bound</span>
+                      </>
+                    ) : hasPending ? (
+                      <>
+                        <AlertTriangle className="w-2.5 h-2.5" />
+                        <span>Wait</span>
+                      </>
+                    ) : (
+                      <>
+                        <Circle className="w-2.5 h-2.5" />
+                        <span>Open</span>
+                      </>
+                    )}
                   </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Center Dynamic HUD Card */}
+          {/* Center Dynamic HUD Panel */}
           <div
-            className={`rounded-xl border px-3 py-3 text-center transition-all shadow-xs ${accentClasses} ${
-              hud === "AMBER_WAIT_PHOTO" || hud === "SUPERVISOR_LIVE"
-                ? "animate-pulse"
-                : ""
-            }`}
+            className={`rounded-xl border px-3 py-2.5 text-center transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${accentClasses}`}
           >
-            <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold tracking-wide uppercase">
+            <div className="flex items-center justify-center gap-1.5 text-xs font-bold tracking-[-0.01em]">
               {hud === "AMBER_WAIT_PHOTO" || hud === "HOLD_STEADY" ? (
-                <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0" />
+                <AlertTriangle className="w-3.5 h-3.5 text-[#9A5200] shrink-0" />
               ) : hud === "GREEN_LOCKED" ? (
-                <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#047857] shrink-0" />
               ) : hud === "SUPERVISOR_LIVE" ? (
-                <Radio className="w-4 h-4 text-[#E11D48] shrink-0" />
+                <Radio className="w-3.5 h-3.5 text-[#BE123C] shrink-0" />
               ) : (
-                <Camera className="w-4 h-4 text-[#FF4C01] shrink-0" />
+                <Camera className="w-3.5 h-3.5 text-[#FF4C01] shrink-0" />
               )}
               <span className="truncate">{session.badgeBanner}</span>
             </div>
-            <p className="text-[11px] text-[#6B6862] mt-1 line-clamp-2 leading-snug">
+            <p className="text-[11px] text-[#5C5953] mt-1 line-clamp-2 leading-snug">
               {session.badgeSubtext}
             </p>
             <div className="mt-2 flex items-center justify-center gap-1.5 text-[10px] font-mono tabular-nums">
               <span
-                className={`px-1.5 py-0.5 rounded-md border ${
+                className={`px-1.5 py-0.5 rounded border ${
                   tel.blurCheck === "PASS"
-                    ? "bg-emerald-50 text-[#059669] border-emerald-200"
-                    : "bg-amber-100 text-[#D97706] border-amber-300"
+                    ? "bg-emerald-500/[0.08] text-[#047857] border-emerald-600/20"
+                    : "bg-amber-500/[0.12] text-[#9A5200] border-amber-600/30"
                 }`}
               >
-                IMU {tel.gyroRms} ({tel.blurCheck})
+                IMU {tel.gyroRms}
               </span>
-              <span className="px-1.5 py-0.5 rounded-md bg-[#ECEAE4] text-[#141413] font-semibold">
+              <span className="px-1.5 py-0.5 rounded bg-[#ECE9E1] text-[#141413] font-medium">
                 {stdDone}/{stdItems.length || 6} PBT
               </span>
             </div>
@@ -208,10 +222,10 @@ export function MosaicoBadgeBezel({
               type="button"
               disabled={busy}
               onClick={onSnap}
-              className="rounded-xl bg-[#FF4C01] hover:bg-[#E54200] active:scale-95 disabled:opacity-50 text-white font-bold text-xs py-2.5 flex flex-col items-center justify-center gap-0.5 transition shadow-xs cursor-pointer"
+              className="rounded-lg bg-[#FF4C01] hover:bg-[#E04300] active:scale-[0.98] disabled:opacity-50 text-white font-semibold text-xs py-2 flex flex-col items-center justify-center gap-0.5 transition-[background-color,transform] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
             >
-              <Camera className="w-4 h-4" />
-              <span>{busy ? "..." : "SNAP"}</span>
+              <Camera className="w-3.5 h-3.5" />
+              <span>{busy ? "..." : "Snap"}</span>
             </button>
 
             <button
@@ -220,40 +234,40 @@ export function MosaicoBadgeBezel({
                 onExplainOwner(nextLang);
                 setLangIndex((i) => (i + 1) % LANG_CYCLE.length);
               }}
-              className="rounded-xl bg-[#ECEAE4] hover:bg-[#E2DFD7] active:scale-95 border border-[#D9D6CE] text-[#141413] font-bold text-xs py-2.5 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer"
+              className="rounded-lg bg-white hover:bg-[#ECE9E1] active:scale-[0.98] border border-[#141413]/[0.12] text-[#141413] font-semibold text-xs py-2 flex flex-col items-center justify-center gap-0.5 transition-[background-color,transform] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
             >
-              <Languages className="w-4 h-4 text-[#FF4C01]" />
-              <span>OWNER {nextLang}</span>
+              <Languages className="w-3.5 h-3.5 text-[#FF4C01]" />
+              <span>Owner {nextLang}</span>
             </button>
 
             <button
               type="button"
               onClick={onEscalate}
-              className="rounded-xl bg-[#E11D48] hover:bg-rose-700 active:scale-95 text-white font-bold text-xs py-2.5 flex flex-col items-center justify-center gap-0.5 transition shadow-xs cursor-pointer"
+              className="rounded-lg bg-[#BE123C] hover:bg-[#9F1239] active:scale-[0.98] text-white font-semibold text-xs py-2 flex flex-col items-center justify-center gap-0.5 transition-[background-color,transform] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
             >
               {session.supervisorConnected ? (
-                <PhoneCall className="w-4 h-4 animate-bounce" />
+                <PhoneCall className="w-3.5 h-3.5" />
               ) : (
-                <ShieldAlert className="w-4 h-4" />
+                <ShieldAlert className="w-3.5 h-3.5" />
               )}
-              <span>{session.supervisorConnected ? "LIVE HQ" : "SOS HQ"}</span>
+              <span>{session.supervisorConnected ? "Live HQ" : "SOS HQ"}</span>
             </button>
           </div>
         </div>
 
-        {/* Bottom Speaker Grille + Haptic Indicator */}
-        <div className="flex items-center justify-between px-3 pt-2.5 text-[9px] font-mono text-[#6B6862]">
-          <span>VOL {session.deviceInfo?.volume ?? 80}% · AINS</span>
-          <div className="flex gap-1">
+        {/* Bottom Speaker Grille + Haptic Readout */}
+        <div className="flex items-center justify-between px-3 pt-2.5 text-[10px] font-mono text-[#5C5953] tabular-nums">
+          <span>VOL {session.deviceInfo?.volume ?? 80}%</span>
+          <div className="flex gap-1" aria-hidden="true">
             {[1, 2, 3, 4, 5, 6].map((dot) => (
               <span
                 key={dot}
-                className="w-1 h-1 rounded-full bg-[#141413]/35 inline-block"
+                className="w-1 h-1 rounded-full bg-[#141413]/30 inline-block"
               />
             ))}
           </div>
-          <span className={buzzing ? "text-[#FF4C01] font-bold" : ""}>
-            {buzzing ? "HAPTIC BUZZ" : "HAPTIC OK"}
+          <span className={buzzing ? "text-[#C83800] font-semibold" : ""}>
+            {buzzing ? "HAPTIC ON" : "HAPTIC OK"}
           </span>
         </div>
       </div>

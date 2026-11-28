@@ -1,59 +1,73 @@
 @import "tailwindcss";
 
 :root {
-  --background: #F7F5F0;
+  --background: #F6F4EE;
   --foreground: #141413;
-  --surface: rgba(255, 255, 255, 0.72);
-  --surface-strong: rgba(255, 255, 255, 0.88);
+  --muted: #5C5953;
+  --surface: rgba(255, 255, 255, 0.75);
+  --surface-solid: #FFFFFF;
   --accent: #FF4C01;
-  --accent-hover: #E54200;
-  --muted: #6B6862;
+  --accent-hover: #E04300;
+  --accent-ink: #C83800;
   --hairline: rgba(20, 20, 19, 0.08);
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plus-jakarta);
+  --font-mono: var(--font-jetbrains-mono);
 }
 
-html,
+html {
+  background-color: var(--background);
+  color: var(--foreground);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(20, 20, 19, 0.16) transparent;
+}
+
 body {
-  background-color: #F7F5F0;
-  color: #141413;
-  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont,
-    "Segoe UI", Roboto, sans-serif;
+  background-color: var(--background);
+  background-image:
+    radial-gradient(
+      880px circle at 10% -6%,
+      rgba(255, 76, 1, 0.085),
+      transparent 54%
+    ),
+    radial-gradient(
+      720px circle at 92% 4%,
+      rgba(255, 138, 76, 0.06),
+      transparent 50%
+    ),
+    linear-gradient(180deg, #F8F6F1 0%, #F6F4EE 55%, #F2EFE8 100%);
+  background-attachment: fixed;
+  color: var(--foreground);
+  font-family: var(--font-plus-jakarta), ui-sans-serif, sans-serif;
+  caret-color: var(--accent);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-body {
-  background-image:
-    radial-gradient(
-      900px circle at 12% -8%,
-      rgba(255, 76, 1, 0.11),
-      transparent 55%
-    ),
-    radial-gradient(
-      760px circle at 92% 6%,
-      rgba(245, 158, 11, 0.09),
-      transparent 52%
-    ),
-    radial-gradient(
-      840px circle at 52% 108%,
-      rgba(255, 115, 51, 0.08),
-      transparent 58%
-    ),
-    linear-gradient(180deg, #FAF9F6 0%, #F7F5F0 52%, #F3F0E8 100%);
-  background-attachment: fixed;
+::selection {
+  background-color: rgba(255, 76, 1, 0.16);
+  color: #141413;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+a {
+  text-underline-offset: 3px;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle Swiss scrollbars for telemetry log */
+/* Minimal industrial scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -64,7 +78,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(20, 20, 19, 0.14);
+  background: rgba(20, 20, 19, 0.16);
   border-radius: 9999px;
 }
 

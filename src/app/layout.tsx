@@ -1,21 +1,25 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-plus-jakarta",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "RondaAI · PBT Smart Shop Inspection & Spatial Evidence Portal",
+  title: "RondaAI — Malaysian PBT Inspection & Spatial Evidence Portal",
   description:
-    "Physical AI Wearable Enforcement Badge powered by Espressif ESP-Mosaico & Agora Conversational AI + RTC",
+    "Physical AI Wearable Enforcement Badge powered by Espressif ESP-Mosaico and Agora Conversational AI + RTC",
 };
 
 export default function RootLayout({
@@ -26,9 +30,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
+      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-slate-950 text-slate-100 selection:bg-sky-500/30">
+      <body className="min-h-full bg-[#F6F4EE] text-[#141413] font-sans">
         {children}
       </body>
     </html>

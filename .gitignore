@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# intermediate demo render scratch
+/demo/anim120/
+/demo/portal_*.png
+/demo/esp_*.png
+/demo/ronda_ai_video_cover.html

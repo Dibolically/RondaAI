@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RondaAI — Physical AI Hackathon Malaysia 2026 Pitch Deck</title>
+  <style>
+    :root {
+      --bg-alabaster: #f7f5f0;
+      --bg-paper: #faf9f6;
+      --ink: #141413;
+      --ink-muted: #5c5953;
+      --orange: #ff4c01;
+      --orange-soft: rgba(255, 76, 1, 0.12);
+      --emerald: #059669;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --glass-bg: rgba(255, 255, 255, 0.72);
+      --glass-strong: rgba(255, 255, 255, 0.86);
+      --glass-border: rgba(255, 255, 255, 0.9);
+      --stroke: rgba(20, 20, 19, 0.08);
+      --shadow-glass: 0 18px 45px rgba(20, 20, 19, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: #e9e5dc;
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .deck-stage {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .slide {
+      width: 1280px;
+      height: 720px;
+      background:
+        radial-gradient(900px 540px at 88% 12%, rgba(255, 76, 1, 0.16), transparent 62%),
+        radial-gradient(760px 480px at 8% 88%, rgba(251, 146, 60, 0.14), transparent 60%),
+        radial-gradient(500px 400px at 52% 50%, rgba(255, 255, 255, 0.9), transparent 70%),
+        var(--bg-alabaster);
+      border-radius: 24px;
+      box-shadow: 0 32px 90px rgba(20, 20, 19, 0.18);
+      position: relative;
+      overflow: hidden;
+      padding: 46px 56px 52px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      transform-origin: center center;
+    }
+
+    .slide.active { display: flex; }
+
+    /* Subtle architectural dot grid */
+    .slide::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(20, 20, 19, 0.06) 1px, transparent 1px);
+      background-size: 26px 26px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .slide > * { position: relative; z-index: 1; }
+
+    /* Glassmorphism components */
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1.5px solid var(--glass-border);
+      box-shadow: var(--shadow-glass);
+      border-radius: 22px;
+    }
+
+    .glass-strong {
+      background: var(--glass-strong);
+      backdrop-filter: blur(26px);
+      -webkit-backdrop-filter: blur(26px);
+      border: 1.5px solid #ffffff;
+      box-shadow: var(--shadow-glass);
+      border-radius: 20px;
+    }
+
+    /* Top slide header bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 900;
+      font-size: 20px;
+      letter-spacing: -0.03em;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--orange);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      font-weight: 900;
+      box-shadow: 0 8px 20px rgba(255, 76, 1, 0.3);
+    }
+
+    .brand span.ai { color: var(--orange); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid var(--stroke);
+      color: var(--ink-muted);
+    }
+
+    .pill-orange {
+      background: var(--orange-soft);
+      border-color: rgba(255, 76, 1, 0.32);
+      color: var(--orange);
+    }
+
+    .pill-emerald {
+      background: rgba(5, 150, 105, 0.12);
+      border-color: rgba(5, 150, 105, 0.3);
+      color: var(--emerald);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--orange);
+      display: inline-block;
+    }
+
+    h1 {
+      font-size: 58px;
+      line-height: 1.04;
+      letter-spacing: -0.04em;
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    h2 {
+      font-size: 38px;
+      line-height: 1.1;
+      letter-spacing: -0.035em;
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    h3 {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .orange { color: var(--orange); }
+    .muted { color: var(--ink-muted); }
+    .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+
+    .lead {
+      font-size: 18px;
+      line-height: 1.5;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.02fr 1fr;
+      gap: 32px;
+      align-items: center;
+      flex: 1;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .photo-frame {
+      border-radius: 24px;
+      overflow: hidden;
+      border: 2px solid #ffffff;
+      box-shadow: 0 24px 55px rgba(20, 20, 19, 0.14);
+      position: relative;
+      background: #141413;
+    }
+
+    .photo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .photo-caption {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      padding: 11px 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 22px;
+    }
+
+    .stat-card {
+      padding: 16px 18px;
+      border-radius: 18px;
+    }
+
+    .stat-val {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      color: var(--orange);
+    }
+
+    .stat-lbl {
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-weight: 600;
+      margin-top: 3px;
+    }
+
+    .step-card {
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .step-num {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--orange);
+      color: #fff;
+      font-weight: 900;
+      font-size: 14px;
+      display: grid;
+      place-items: center;
+    }
+
+    /* Mini ESP-Mosaico 4-Screen Showcase */
+    .oled-mock {
+      background: #1a1918;
+      padding: 10px;
+      border-radius: 22px;
+      border: 2px solid rgba(255, 76, 1, 0.5);
+      box-shadow: 0 14px 32px rgba(20, 20, 19, 0.14);
+    }
+
+    .oled-screen {
+      background: #f6f6f3;
+      border-radius: 14px;
+      padding: 12px;
+      height: 220px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #141413;
+      font-size: 11px;
+    }
+
+    .oled-btn {
+      background: var(--orange);
+      color: #fff;
+      font-weight: 800;
+      text-align: center;
+      padding: 7px 10px;
+      border-radius: 9px;
+      font-size: 11px;
+    }
+
+    .oled-pill {
+      background: #eceae4;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Architecture nodes */
+    .arch-flow {
+      display: grid;
+      grid-template-columns: 1fr 28px 1fr 28px 1fr;
+      align-items: stretch;
+      gap: 10px;
+    }
+
+    .arch-arrow {
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--orange);
+    }
+
+    .arch-box {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .arch-item {
+      background: rgba(247, 245, 240, 0.9);
+      border: 1px solid var(--stroke);
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .arch-item span {
+      display: block;
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-weight: 500;
+      margin-top: 2px;
+    }
+
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-weight: 600;
+      padding-top: 14px;
+      border-top: 1px solid var(--stroke);
+    }
+
+    /* Floating controls (hidden in print) */
+    .controls {
+      position: fixed;
+      bottom: 18px;
+      right: 22px;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 12px 32px rgba(20, 20, 19, 0.14);
+    }
+
+    .ctrl-btn {
+      border: 1px solid var(--stroke);
+      background: #fff;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .ctrl-btn:hover { background: #f2efe9; }
+
+    .ctrl-btn.primary {
+      background: var(--orange);
+      color: #fff;
+      border-color: var(--orange);
+    }
+
+    .ctrl-btn.primary:hover { background: #e54200; }
+
+    .slide-counter {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 0 6px;
+      color: var(--ink-muted);
+    }
+
+    @media print {
+      @page { size: 1280px 720px; margin: 0; }
+      body { background: #fff; overflow: visible; display: block; }
+      .controls { display: none !important; }
+      .deck-stage { display: block; width: auto; height: auto; }
+      .slide {
+        display: flex !important;
+        transform: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always;
+        break-after: page;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-stage" id="stage">
+
+    <!-- ==================== SLIDE 1: HERO & COVER ==================== -->
+    <section class="slide active">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-mark">R</div>
+          <div>Ronda<span class="ai">AI</span></div>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <span class="pill pill-orange"><span class="dot"></span> Track 3 · Best Human-AI Experience</span>
+          <span class="pill">Physical AI Hackathon Malaysia 2026</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div style="display:flex; flex-direction:column; gap:20px;">
+          <span class="pill pill-emerald" style="align-self:flex-start;">ESP-Mosaico (ESP32-S31) + Agora Conversational AI &amp; RTC</span>
+          <h1>Every finding.<br/><span class="orange">Photo-locked</span><br/>hands-free.</h1>
+          <p class="lead">
+            A clip-on wearable spatial evidence badge for Malaysian city council (<strong>DBKL / MBPJ</strong>) officers — scanning licences, signboards, banners, and kitchen hygiene on-site so zero details are ever lost hours later.
+          </p>
+          <div class="stat-row">
+            <div class="glass stat-card">
+              <div class="stat-val">0</div>
+              <div class="stat-lbl">Unbound findings allowed</div>
+            </div>
+            <div class="glass stat-card">
+              <div class="stat-val">6-Pt</div>
+              <div class="stat-lbl">Standard MY PBT checklist</div>
+            </div>
+            <div class="glass stat-card">
+              <div class="stat-val">4 Lang</div>
+              <div class="stat-lbl">BM · EN · 中文 · தமிழ் readout</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="photo-frame" style="height: 495px;">
+          <img src="slide_img_hero.jpg" alt="RondaAI ESP-Mosaico Wearable Badge on Officer Uniform" />
+          <div class="photo-caption">
+            <span>ESP-Mosaico IoT v2.0 (.irisfw) · Pocket Bodycam</span>
+            <span class="orange mono">480×480 AMOLED · H2 CAM</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span>RondaAI — Hands-Free Spatial Evidence System for Malaysian City Councils</span>
+        <span class="mono">github.com/Dibolically/RondaAI · 01 / 06</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: THE PROBLEM ==================== -->
+    <section class="slide">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-mark">R</div>
+          <div>Ronda<span class="ai">AI</span></div>
+        </div>
+        <span class="pill pill-orange">01 · The Field Reality</span>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:22px; flex:1; justify-content:center;">
+        <div>
+          <h2>50 unlabelled photos at 11 AM.<br/><span class="orange">Forgotten context by 4 PM.</span></h2>
+          <p class="lead" style="margin-top:8px; max-width:920px;">
+            During busy premises rounds (<em>rondaan</em>), officers' hands are full opening chillers, checking grease traps, and talking to shopkeepers. They rush to snap photos on their phone — and reconstruct legal reports from memory hours later.
+          </p>
+        </div>
+
+        <div class="grid-3">
+          <div class="glass step-card">
+            <div class="step-num">1</div>
+            <h3>Broken Photo ↔ Finding Link</h3>
+            <p class="lead" style="font-size:14.5px;">
+              Camera rolls fill up with <span class="mono" style="color:var(--orange); font-weight:700;">IMG_4019.JPG</span> ... <span class="mono" style="color:var(--orange); font-weight:700;">IMG_4062.JPG</span>. Hours later at HQ, officers mix up which raw-food photo or illegal banner belonged to which shop.
+            </p>
+          </div>
+          <div class="glass step-card">
+            <div class="step-num">2</div>
+            <h3>Missed Bylaw Mismatches</h3>
+            <p class="lead" style="font-size:14.5px;">
+              Subtle violations — like operating a hot restaurant kitchen under a <em>Sundry Retail (Kedai Runcit)</em> licence, or missing PBT signboard permit codes — slip past under time pressure.
+            </p>
+          </div>
+          <div class="glass step-card">
+            <div class="step-num">3</div>
+            <h3>Language Friction &amp; Disputes</h3>
+            <p class="lead" style="font-size:14.5px;">
+              Shop owners who aren't fluent in Malay struggle to understand why a compound notice was issued or how to rectify within 14 days, escalating shopfront arguments.
+            </p>
+          </div>
+        </div>
+
+        <div class="glass-strong" style="padding:18px 24px; display:flex; align-items:center; justify-content:space-between; border-left: 5px solid var(--orange);">
+          <div style="font-size:15px; font-weight:700;">
+            <span class="orange">The Consequence:</span> Unbacked claims get municipal compound notices dismissed — and unsafe food hazards stay open.
+          </div>
+          <span class="pill pill-orange mono">Track 3 Challenge</span>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span>Problem Statement · City Council Shop &amp; Premises Inspections</span>
+        <span class="mono">02 / 06</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: PRODUCT DEMONSTRATION (PICTURE) ==================== -->
+    <section class="slide">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-mark">R</div>
+          <div>Ronda<span class="ai">AI</span></div>
+        </div>
+        <span class="pill pill-orange">02 · Live Product Demonstration</span>
+      </div>
+
+      <div class="grid-2" style="grid-template-columns: 1.18fr 0.88fr; gap:28px;">
+        <div class="photo-frame" style="height: 495px;">
+          <img src="slide_img_demo_flow.jpg" alt="RondaAI Live Camera Scan and Glassmorphism Bylaw Lock Demo" />
+          <div class="photo-caption">
+            <span>Live Onboard Camera Capture → Malaysian Law VLM Scan</span>
+            <span style="color:var(--emerald);" class="mono">● PHOTO LOCKED</span>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <h2 style="font-size:32px;">Snap on the badge.<br/><span class="orange">Locked on the portal.</span></h2>
+
+          <div class="glass" style="padding:16px 18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <h3>1. Snap-First Proactive Vision</h3>
+              <span class="mono" style="font-size:11px; color:var(--orange); font-weight:800;">~1.2s SCAN</span>
+            </div>
+            <p class="muted" style="font-size:13.5px; line-height:1.45;">
+              Tap <strong>Snap Evidence</strong> on the ESP-Mosaico → live viewfinder streams to both OLED &amp; Web Portal → <strong>Gemini 3.8 Flash Vision</strong> checks Malaysian premises, licence, banner &amp; hygiene bylaws and auto-flags the checklist.
+            </p>
+          </div>
+
+          <div class="glass" style="padding:16px 18px; border-left: 4px solid var(--amber);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <h3>2. Amber Missing-Photo Guardrail</h3>
+              <span class="mono" style="font-size:11px; color:var(--amber); font-weight:800;">ZERO ORPHANS</span>
+            </div>
+            <p class="muted" style="font-size:13.5px; line-height:1.45;">
+              Speak a hazard before snapping? RondaAI logs <span class="mono">PENDING_PHOTO</span> and pulses Amber until supporting photo proof is captured and hash-bound.
+            </p>
+          </div>
+
+          <div class="glass" style="padding:16px 18px; border-left: 4px solid var(--emerald);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <h3>3. Spatial Proof + 1-Click PDF</h3>
+              <span class="mono" style="font-size:11px; color:var(--emerald); font-weight:800;">DBKL DOSSIER</span>
+            </div>
+            <p class="muted" style="font-size:13.5px; line-height:1.45;">
+              Every evidence card binds Photo + Verbatim Voice + Statutory Clause + Compass/Pitch stamp — ready to export as an official signed PBT Inspection PDF (<span class="mono">/report</span>).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span>Bidirectional Photo ↔ Finding Chain of Custody</span>
+        <span class="mono">03 / 06</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: ESP-MOSAICO 4-SCREEN IoT HARDWARE ==================== -->
+    <section class="slide">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-mark">R</div>
+          <div>Ronda<span class="ai">AI</span></div>
+        </div>
+        <span class="pill pill-orange">03 · Native ESP-Mosaico IoT v2.0 (.irisfw)</span>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:18px; flex:1; justify-content:center;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+          <h2>4 operational screens on <span class="orange">480×480 AMOLED</span></h2>
+          <span class="pill mono">AI Button = Instant Settings ↔ Menu Toggle</span>
+        </div>
+
+        <div class="grid-4">
+          <!-- Screen 1 -->
+          <div class="glass" style="padding:14px; display:flex; flex-direction:column; gap:10px;">
+            <div class="oled-mock">
+              <div class="oled-screen">
+                <div style="display:flex; justify-content:space-between; font-weight:900;">
+                  <span>Ronda<span class="orange">AI</span></span>
+                  <span style="color:var(--emerald);">● WIFI</span>
+                </div>
+                <div class="oled-pill"><span>Agora AI</span><span style="color:var(--emerald);">ON ●</span></div>
+                <div class="oled-btn">📷 SNAP EVIDENCE</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                  <div class="oled-pill" style="justify-content:center;">☑ Checklist</div>
+                  <div class="oled-pill" style="justify-content:center;">🗣 EN/BM</div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3>1. Main Menu</h3>
+              <p class="muted" style="font-size:12.5px; margin-top:3px;">Wi-Fi IoT status, Snap Evidence entry, live <strong>Agora AI Assistant switch</strong> &amp; Owner Readout.</p>
+            </div>
+          </div>
+
+          <!-- Screen 2 -->
+          <div class="glass" style="padding:14px; display:flex; flex-direction:column; gap:10px;">
+            <div class="oled-mock">
+              <div class="oled-screen" style="background:#141413; color:#fff;">
+                <div style="display:flex; justify-content:space-between; font-size:10px; color:#94a3b8;">
+                  <span>H2 CAM LIVE</span>
+                  <span style="color:#ff4c01;">● STREAMING</span>
+                </div>
+                <div style="flex:1; margin:8px 0; border:1.5px dashed rgba(255,76,1,0.8); border-radius:10px; display:grid; place-items:center; background:linear-gradient(135deg,#272624,#1a1918); text-align:center; padding:8px;">
+                  <div style="font-weight:800; color:#faf9f6;">LIVE VIEWFINDER</div>
+                  <div style="font-size:9.5px; color:#fb923c; margin-top:2px;">Mirrored to Web Portal</div>
+                </div>
+                <div class="oled-btn">SNAP &amp; SCAN LAW</div>
+              </div>
+            </div>
+            <div>
+              <h3>2. Live Camera</h3>
+              <p class="muted" style="font-size:12.5px; margin-top:3px;">Hardware PPA viewfinder on OLED + live Wi-Fi JPEG stream &amp; Malaysian law VLM scan.</p>
+            </div>
+          </div>
+
+          <!-- Screen 3 -->
+          <div class="glass" style="padding:14px; display:flex; flex-direction:column; gap:10px;">
+            <div class="oled-mock">
+              <div class="oled-screen">
+                <div style="font-weight:900; display:flex; justify-content:space-between;">
+                  <span>PBT Checklist</span><span class="orange">6 Items</span>
+                </div>
+                <div class="oled-pill"><span>1. Licence</span><span style="color:var(--orange);">BREACH</span></div>
+                <div class="oled-pill"><span>2. Signboard</span><span style="color:var(--orange);">BREACH</span></div>
+                <div class="oled-pill"><span>3. Hygiene</span><span style="color:var(--emerald);">PASS</span></div>
+                <div class="oled-pill"><span>4. Drainage</span><span style="color:var(--emerald);">PASS</span></div>
+                <div class="oled-pill"><span>5. TY2 · 6. Fire</span><span class="muted">OPEN</span></div>
+              </div>
+            </div>
+            <div>
+              <h3>3. PBT Checklist</h3>
+              <p class="muted" style="font-size:12.5px; margin-top:3px;">Standard 6-point Malaysian inspector checklist synced live over Wi-Fi with the portal.</p>
+            </div>
+          </div>
+
+          <!-- Screen 4 -->
+          <div class="glass" style="padding:14px; display:flex; flex-direction:column; gap:10px;">
+            <div class="oled-mock">
+              <div class="oled-screen">
+                <div style="font-weight:900; display:flex; justify-content:space-between;">
+                  <span>⚙ Settings</span><span class="orange">AI BTN</span>
+                </div>
+                <div class="oled-pill"><span>Wi-Fi</span><span style="color:var(--emerald);">Connected</span></div>
+                <div class="oled-pill"><span>Volume</span><span>− 80% +</span></div>
+                <div class="oled-pill"><span>Language</span><span class="orange">EN / BM / ZH / TA</span></div>
+                <div class="oled-pill"><span>About</span><span class="mono" style="font-size:9px;">S31 · v2.0</span></div>
+              </div>
+            </div>
+            <div>
+              <h3>4. AI-Button Settings</h3>
+              <p class="muted" style="font-size:12.5px; margin-top:3px;">Press physical AI button anytime for Wi-Fi, ES8311 Volume, Language &amp; MAC/IP About.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span>Built on ESP-IDF 6.2 + esp-mosaico-bsp + Retained Vibe Mode .irisfw Atomic OTA</span>
+        <span class="mono">04 / 06</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: AGORA + 4-LANGUAGE SHOPKEEPER DEMO ==================== -->
+    <section class="slide">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-mark">R</div>
+          <div>Ronda<span class="ai">AI</span></div>
+        </div>
+        <span class="pill pill-orange">04 · Agora Real-Time AI &amp; Inclusive Readout</span>
+      </div>
+
+      <div class="grid-2" style="grid-template-columns: 1fr 1.12fr; gap:28px;">
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <h2 style="font-size:34px;">Why <span class="orange">Agora</span> is<br/>irreplaceable here.</h2>
+
+          <div class="glass" style="padding:15px 18px;">
+            <h3>1. Agora Conversational AI + AINS</h3>
+            <p class="muted" style="font-size:13px; margin-top:3px; line-height:1.45;">
+              Cuts through 85 dB commercial kitchen exhaust hoods with AI Noise Suppression and 160 ms barge-in so officers dictate naturally without touching a screen.
+            </p>
+          </div>
+
+          <div class="glass" style="padding:15px 18px;">
+            <h3>2. Synchronous Tool Webhooks + MCP</h3>
+            <p class="muted" style="font-size:13px; margin-top:3px; line-height:1.45;">
+              Voice invokes <span class="mono">capture_and_inspect_photo</span>, <span class="mono">log_finding</span>, <span class="mono">check_inspection_completeness</span>, and <span class="mono">explain_violation_to_owner</span> in real time.
+            </p>
+          </div>
+
+          <div class="glass" style="padding:15px 18px; border-left:4px solid var(--orange);">
+            <h3>3. 1-Click Multi-Party HQ RTC + 4-Lang Readout</h3>
+            <p class="muted" style="font-size:13px; margin-top:3px; line-height:1.45;">
+              Disputed notice? Patch a Senior Officer into the <strong>same Agora RTC audio channel</strong> in 1 click — or let AI read findings clearly in <strong>BM, English, Mandarin (中文), or Tamil (தமிழ்)</strong> for non-Malay-fluent owners.
+            </p>
+          </div>
+        </div>
+
+        <div class="photo-frame" style="height: 495px;">
+          <img src="slide_img_multilingual.jpg" alt="Officer and Shop Owner with 4-Language Readout and Agora HQ RTC" />
+          <div class="photo-caption">
+            <span>Fair On-Site Communication · BM · EN · 中文 · தமிழ்</span>
+            <span class="orange mono">LIVE HQ SUPERVISOR · AGORA RTC</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span>Agora Conversational AI Engine (Area.AP) + Multi-Party Agora RTC + Streamable HTTP MCP</span>
+        <span class="mono">05 / 06</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: ARCHITECTURE & IMPACT ==================== -->
+    <section class="slide">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-mark">R</div>
+          <div>Ronda<span class="ai">AI</span></div>
+        </div>
+        <span class="pill pill-emerald">05 · Architecture &amp; Real-World Impact</span>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:20px; flex:1; justify-content:center;">
+        <h2>Built end-to-end. <span class="orange">Ready for the field.</span></h2>
+
+        <div class="arch-flow">
+          <div class="glass arch-box">
+            <span class="pill pill-orange" style="align-self:flex-start;">Edge Hardware</span>
+            <h3>ESP-Mosaico (ESP32-S31)</h3>
+            <div class="arch-item">Onboard H2 Camera<span>Live OLED viewfinder + Wi-Fi JPEG stream</span></div>
+            <div class="arch-item">AI Button + 480×480 AMOLED<span>Menu ↔ Settings, Volume, 6-Pt Checklist</span></div>
+            <div class="arch-item">BMI270 IMU + BMM150<span>Anti-blur gate + spatial tilt/compass stamp</span></div>
+          </div>
+
+          <div class="arch-arrow">⇄</div>
+
+          <div class="glass arch-box" style="border-color:rgba(255,76,1,0.45);">
+            <span class="pill pill-orange" style="align-self:flex-start;">Agora Cloud (SDRTN)</span>
+            <h3>Agora Real-Time Engine</h3>
+            <div class="arch-item">Conversational AI Engine<span>Deepgram STT → LLM → TTS + AINS + Barge-in</span></div>
+            <div class="arch-item">Tool Webhooks &amp; MCP<span>/api/tools/* &amp; Streamable HTTP /api/mcp</span></div>
+            <div class="arch-item">Multi-Party RTC Channel<span>1-Click HQ Supervisor voice escalation</span></div>
+          </div>
+
+          <div class="arch-arrow">⇄</div>
+
+          <div class="glass arch-box">
+            <span class="pill pill-emerald" style="align-self:flex-start;">PBT Command Portal</span>
+            <h3>Next.js + Vision AI</h3>
+            <div class="arch-item">Malaysian Law Vision AI<span>Gemini 3.8 Flash scans licences, banners, hygiene</span></div>
+            <div class="arch-item">Bidirectional Evidence Lock<span>Photo ↔ Voice ↔ Law + Amber Guardrail</span></div>
+            <div class="arch-item">4-Lang Readout &amp; PDF Dossier<span>BM/EN/ZH/TA speech + signed /report export</span></div>
+          </div>
+        </div>
+
+        <div class="glass-strong" style="padding:18px 26px; display:flex; align-items:center; justify-content:space-between; gap:24px;">
+          <div>
+            <div style="font-size:18px; font-weight:900; letter-spacing:-0.02em;">
+              Ronda<span class="orange">AI</span> — Zero lost details. Court-defensible municipal enforcement.
+            </div>
+            <div class="muted" style="font-size:13.5px; margin-top:3px;">
+              Open Source Repository &amp; Live 30s Demo Video: <strong style="color:var(--ink);" class="mono">https://github.com/Dibolically/RondaAI</strong>
+            </div>
+          </div>
+          <span class="pill pill-orange" style="font-size:13px; padding:10px 18px;">Thank You · Q&amp;A</span>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span>Physical AI Hackathon Malaysia 2026 · Track 3: Best Human-AI Experience</span>
+        <span class="mono">06 / 06</span>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Floating Glass Presentation Controls -->
+  <div class="controls">
+    <button class="ctrl-btn" onclick="prevSlide()">← Prev</button>
+    <span class="slide-counter mono" id="counter">1 / 6</span>
+    <button class="ctrl-btn" onclick="nextSlide()">Next →</button>
+    <button class="ctrl-btn" onclick="toggleFullscreen()">⛶ Fullscreen</button>
+    <button class="ctrl-btn primary" onclick="window.print()">⬇ Export 16:9 PDF</button>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    let idx = 0;
+
+    function fitSlide() {
+      const vw = window.innerWidth - 36;
+      const vh = window.innerHeight - 36;
+      const scale = Math.min(vw / 1280, vh / 720, 1.15);
+      slides.forEach((s) => {
+        s.style.transform = `scale(${scale})`;
+      });
+    }
+
+    function show(n) {
+      idx = (n + slides.length) % slides.length;
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      document.getElementById('counter').textContent = `${idx + 1} / ${slides.length}`;
+    }
+
+    function nextSlide() { show(idx + 1); }
+    function prevSlide() { show(idx - 1); }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    window.addEventListener('resize', fitSlide);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); nextSlide(); }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevSlide(); }
+      if (e.key.toLowerCase() === 'f') { toggleFullscreen(); }
+    });
+
+    fitSlide();
+  </script>
+</body>
+</html>

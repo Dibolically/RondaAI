@@ -7,27 +7,20 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
-  ClipboardCheck,
-  Compass,
-  Cpu,
-  ExternalLink,
+  ChevronDown,
   FileCheck2,
-  Languages,
   Link2,
   Mic,
   Printer,
   Radio,
   RefreshCw,
-  ScanEye,
   Send,
   ShieldCheck,
+  SlidersHorizontal,
   Smartphone,
-  Sparkles,
-  Video,
-  VideoOff,
+  Upload,
   Volume2,
-  Wifi,
-  WifiOff,
+  VolumeX,
 } from "lucide-react";
 import { MosaicoBadgeBezel } from "@/components/MosaicoBadgeBezel";
 import { AgoraRtcBar } from "@/components/AgoraRtcBar";
@@ -36,20 +29,65 @@ import type {
   InspectionCategory,
   InspectionSession,
   OwnerLanguage,
+  SeverityLevel,
   StandardChecklistItem,
 } from "@/lib/types";
 
 const OWNER_LANGUAGES: {
   code: OwnerLanguage;
   label: string;
-  native: string;
   bcp47: string;
 }[] = [
-  { code: "BM", label: "Bahasa Melayu", native: "BM", bcp47: "ms-MY" },
-  { code: "EN", label: "English", native: "EN", bcp47: "en-US" },
-  { code: "ZH", label: "中文 Mandarin", native: "中文", bcp47: "zh-CN" },
-  { code: "TA", label: "தமிழ் Tamil", native: "தமிழ்", bcp47: "ta-IN" },
+  { code: "BM", label: "Bahasa Melayu", bcp47: "ms-MY" },
+  { code: "EN", label: "English", bcp47: "en-US" },
+  { code: "ZH", label: "中文", bcp47: "zh-CN" },
+  { code: "TA", label: "தமிழ்", bcp47: "ta-IN" },
 ];
+
+const QUICK_PROMPTS = [
+  "Snap licence",
+  "Confirm Class B licence mismatch",
+  "Uncovered raw chicken by sink",
+  "Patch in Senior Officer",
+] as const;
+
+const EXTRA_REHEARSAL_PROMPTS = [
+  "Snap signboard",
+  "Log missing DBKL permit & BM size on signboard",
+  "Did I miss anything?",
+] as const;
+
+const CATEGORY_LABEL: Record<InspectionCategory, string> = {
+  LICENCE: "Licence",
+  SIGNBOARD: "Signboard",
+  HYGIENE: "Hygiene",
+};
+
+const SEVERITY_META: Record<
+  SeverityLevel,
+  { label: string; dotClass: string; textClass: string }
+> = {
+  COMPLIANT: {
+    label: "Compliant",
+    dotClass: "bg-[#059669]",
+    textClass: "text-[#047857]",
+  },
+  MINOR_BREACH: {
+    label: "Minor Breach",
+    dotClass: "bg-[#FF4C01]",
+    textClass: "text-[#C83800]",
+  },
+  CLASS_B_VIOLATION: {
+    label: "Class B Violation",
+    dotClass: "bg-[#D97706]",
+    textClass: "text-[#9A5200]",
+  },
+  CRITICAL_HAZARD: {
+    label: "Critical Hazard",
+    dotClass: "bg-[#BE123C]",
+    textClass: "text-[#BE123C]",
+  },
+};
 
 function speakAloud(text: string, langHint?: OwnerLanguage) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -95,20 +133,16 @@ export default function RondaCommandPortal() {
   const [voiceInput, setVoiceInput] = useState("");
   const [listening, setListening] = useState(false);
   const [lastAgentSpeech, setLastAgentSpeech] = useState<string>(
-    "RondaAI badge online. Ready for live ESP-Mosaico Wi-Fi camera & 6-point Malaysian PBT inspection."
+    "RondaAI badge online. Point ESP-Mosaico and tap Snap & Scan for Malaysian PBT visual analysis."
   );
   const [ttsEnabled, setTtsEnabled] = useState(true);
 
-  // Sensor & camera simulator controls (synced with real ESP-Mosaico / webcam)
+  // Sensor & prop scene controls (synced with ESP-Mosaico scans)
   const [selectedPreset, setSelectedPreset] =
     useState<InspectionCategory>("LICENCE");
   const [pitchDeg, setPitchDeg] = useState<number>(4);
   const [compassDeg, setCompassDeg] = useState<number>(48);
   const [gyroRms, setGyroRms] = useState<number>(0.12);
-  const [webcamActive, setWebcamActive] = useState(false);
-
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
 
   // Track last auto-spoken owner readout timestamp so ESP-Mosaico triggers auto-TTS seamlessly
   const initializedReadoutRef = useRef<boolean>(false);
@@ -140,7 +174,7 @@ export default function RondaCommandPortal() {
     };
   }, []);
 
-  // Auto-speak multilingual shop-owner readout whenever timestamp increments (web OR physical ESP-Mosaico!)
+  // Auto-speak multilingual shop-owner readout whenever timestamp increments (web OR physical ESP-Mosaico)
   useEffect(() => {
     if (!session) return;
     const readout = session.lastOwnerReadout;
@@ -157,44 +191,6 @@ export default function RondaCommandPortal() {
       }
     }
   }, [session, ttsEnabled]);
-
-  const toggleWebcam = async () => {
-    if (webcamActive) {
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-      setWebcamActive(false);
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 720, height: 520, facingMode: "environment" },
-      });
-      streamRef.current = stream;
-      setWebcamActive(true);
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-      }, 60);
-    } catch {
-      alert(
-        "Could not access laptop webcam. Using ESP-Mosaico Wi-Fi stream or built-in PBT prop scenes."
-      );
-    }
-  };
-
-  const grabWebcamDataUrl = (): string | undefined => {
-    if (!webcamActive || !videoRef.current) return undefined;
-    const v = videoRef.current;
-    if (!v.videoWidth) return undefined;
-    const canvas = document.createElement("canvas");
-    canvas.width = v.videoWidth;
-    canvas.height = v.videoHeight;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return undefined;
-    ctx.drawImage(v, 0, 0);
-    return canvas.toDataURL("image/jpeg", 0.84);
-  };
 
   const applyPresetTelemetry = (cat: InspectionCategory) => {
     setSelectedPreset(cat);
@@ -225,15 +221,15 @@ export default function RondaCommandPortal() {
     ) => {
       setBusy(true);
       try {
-        const livePhoto = explicitPhotoDataUrl || grabWebcamDataUrl();
+        const uploadedPhoto = explicitPhotoDataUrl;
         const cat = overrideCat || selectedPreset;
         const res = await fetch("/api/state", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action: "capture",
-            photoDataUrl: livePhoto,
-            expectedCategory: livePhoto ? undefined : cat,
+            photoDataUrl: uploadedPhoto,
+            expectedCategory: uploadedPhoto ? undefined : cat,
             presetHint: cat,
             compassDeg,
             pitchDeg,
@@ -250,9 +246,51 @@ export default function RondaCommandPortal() {
         setBusy(false);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectedPreset, compassDeg, pitchDeg, gyroRms, ttsEnabled, webcamActive]
+    [selectedPreset, compassDeg, pitchDeg, gyroRms, ttsEnabled]
   );
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Failed to read uploaded photo"));
+        reader.onload = () => {
+          const raw = String(reader.result || "");
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1280;
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              const scale = maxDim / Math.max(width, height);
+              width = Math.round(width * scale);
+              height = Math.round(height * scale);
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              resolve(raw);
+              return;
+            }
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL("image/jpeg", 0.85));
+          };
+          img.onerror = () => resolve(raw);
+          img.src = raw;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      await handleSnapEvidence(0.12, undefined, dataUrl);
+    } catch {
+      // ignore unreadable photo
+    }
+  };
 
   const handleToggleChecklistItem = async (itemId: string) => {
     try {
@@ -305,7 +343,7 @@ export default function RondaCommandPortal() {
 
     if (!SpeechRec) {
       alert(
-        "Browser SpeechRecognition requires Chrome or Edge. You can also type or click any Quick Voice Command chip!"
+        "Browser SpeechRecognition requires Chrome or Edge. You can type or select any quick prompt instead."
       );
       return;
     }
@@ -373,15 +411,39 @@ export default function RondaCommandPortal() {
     const json = await res.json();
     if (json.session) setSession(json.session);
     setLastAgentSpeech(
-      "Inspection reset. Ready to check all 6 statutory Malaysian PBT items."
+      "Inspection reset. Ready to verify all 6 statutory Malaysian PBT items."
     );
   };
 
+  // Architectural skeleton matching the 2-column workspace while hydrating
   if (!session) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-[#6B6862] font-mono text-sm gap-2.5">
-        <span className="w-2.5 h-2.5 rounded-full bg-[#FF4C01] animate-pulse" />
-        <span>Initializing RondaAI PBT Command Portal...</span>
+      <div className="min-h-screen flex flex-col">
+        <header className="sticky top-0 z-30 border-b border-[#141413]/[0.08] bg-[#F6F4EE]/85 backdrop-blur-xl">
+          <div className="max-w-[1360px] mx-auto px-5 sm:px-6 h-14 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg bg-[#FF4C01] flex items-center justify-center">
+                <ShieldCheck className="w-4 h-4 text-white" />
+              </div>
+              <span className="text-[15px] font-bold tracking-[-0.02em] text-[#141413]">
+                Ronda<span className="text-[#FF4C01]">AI</span>
+              </span>
+            </div>
+            <span className="text-xs text-[#5C5953]">
+              Loading inspection session...
+            </span>
+          </div>
+        </header>
+        <main className="max-w-[1360px] w-full mx-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-7 px-5 sm:px-6 py-7">
+          <div className="lg:col-span-5 flex flex-col gap-5">
+            <div className="h-[420px] rounded-2xl bg-white/60 border border-[#141413]/[0.07]" />
+            <div className="h-[190px] rounded-2xl bg-white/60 border border-[#141413]/[0.07]" />
+          </div>
+          <div className="lg:col-span-7 flex flex-col gap-5">
+            <div className="h-[88px] rounded-2xl bg-white/60 border border-[#141413]/[0.07]" />
+            <div className="h-[430px] rounded-2xl bg-white/60 border border-[#141413]/[0.07]" />
+          </div>
+        </main>
       </div>
     );
   }
@@ -406,323 +468,281 @@ export default function RondaCommandPortal() {
     activeReadout?.text || session.ownerExplanationText || "";
 
   const deviceInfo = session.deviceInfo;
-  const hasEspPreview = Boolean(session.latestLivePreviewUrl);
+  const latestEvidence = session.evidence[0] ?? null;
+  const latestPhotoUrl = latestEvidence?.photoDataUrl ?? null;
+
+  const councilShort =
+    session.councilName.match(/\(([^)]+)\)/)?.[1] ?? session.councilName;
 
   return (
     <div className="min-h-screen text-[#141413] flex flex-col">
-      {/* Top Municipal Command Bar */}
-      <header className="border-b border-black/[0.06] bg-white/75 backdrop-blur-xl sticky top-0 z-30 px-4 lg:px-6 py-3 shadow-[0_1px_20px_rgba(20,20,19,0.03)]">
-        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FF4C01] flex items-center justify-center shadow-[0_6px_18px_rgba(255,76,1,0.25)]">
-              <ShieldCheck className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg font-black tracking-tight text-[#141413]">
-                  Ronda<span className="text-[#FF4C01]">AI</span>
-                </h1>
-                <span className="text-[11px] font-mono uppercase tracking-wide px-2.5 py-0.5 rounded-full bg-[#FF4C01]/10 border border-[#FF4C01]/20 text-[#FF4C01] font-semibold">
-                  PBT Spatial Evidence System
-                </span>
-                <span
-                  className={`text-[10px] font-mono uppercase tracking-wide px-2 py-0.5 rounded-full border font-semibold flex items-center gap-1 ${
-                    session.deviceOnline
-                      ? "bg-emerald-50 border-emerald-200 text-[#059669]"
-                      : "bg-[#FAF9F6] border-black/10 text-[#6B6862]"
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      session.deviceOnline
-                        ? "bg-[#059669] animate-pulse"
-                        : "bg-[#6B6862]/50"
-                    }`}
-                  />
-                  {session.deviceOnline
-                    ? `ESP-Mosaico ${deviceInfo?.ip || "Wi-Fi Live"}`
-                    : "ESP-Mosaico Standby"}
-                </span>
+      {/* Crisp Single-Row Sticky Command Header */}
+      <header className="sticky top-0 z-30 border-b border-[#141413]/[0.08] bg-[#F6F4EE]/85 backdrop-blur-xl">
+        <div className="max-w-[1360px] mx-auto px-5 sm:px-6 min-h-14 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {/* Left: Brand Mark + Inline Premise Metadata */}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-[#FF4C01] flex items-center justify-center">
+                <ShieldCheck className="w-4 h-4 text-white" strokeWidth={2.1} />
               </div>
-              <p className="text-xs text-[#6B6862]">
-                {session.councilName} · Premises:{" "}
-                <strong className="text-[#141413] font-semibold">
-                  {session.premisesName}
-                </strong>{" "}
-                <span className="font-mono text-[11px] tabular-nums">
-                  ({session.sessionId})
-                </span>
-              </p>
+              <h1 className="text-[16px] font-bold tracking-[-0.02em] text-[#141413]">
+                Ronda<span className="text-[#FF4C01]">AI</span>
+              </h1>
             </div>
+
+            <span
+              className="h-4 w-px bg-[#141413]/[0.14] hidden sm:block shrink-0"
+              aria-hidden="true"
+            />
+
+            <p
+              className="text-[13px] text-[#5C5953] truncate"
+              title={`${session.premisesName} · ${session.councilName} · ${session.sessionId}`}
+            >
+              <span className="font-medium text-[#141413]">
+                {session.premisesName}
+              </span>
+              <span className="mx-1.5 text-[#141413]/30">·</span>
+              <span>{councilShort}</span>
+            </p>
           </div>
 
-          {/* Live Agora Controls + Printable Views */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Right: Agora Controls + Export PDF Primary CTA + Quiet Utility Actions */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <AgoraRtcBar
               session={session}
               roleLabel="SUPERVISOR"
               onStatusMessage={(msg) => setLastAgentSpeech(msg)}
             />
 
-            <div className="h-6 w-px bg-black/10 hidden xl:block mx-0.5" />
-
-            <Link
-              href="/badge"
-              target="_blank"
-              className="px-3 py-1.5 rounded-full bg-white/80 hover:bg-white border border-black/10 text-xs font-semibold text-[#141413] flex items-center gap-1.5 transition shadow-2xs"
-            >
-              <Smartphone className="w-3.5 h-3.5 text-[#FF4C01]" />
-              <span>Badge View</span>
-              <ExternalLink className="w-3 h-3 text-[#6B6862]" />
-            </Link>
-
-            <Link
-              href="/props"
-              target="_blank"
-              className="px-3 py-1.5 rounded-full bg-white/80 hover:bg-white border border-black/10 text-xs font-semibold text-[#141413] flex items-center gap-1.5 transition shadow-2xs"
-            >
-              <Printer className="w-3.5 h-3.5 text-[#D97706]" />
-              <span>Print 3 Demo Props</span>
-            </Link>
-
             <Link
               href="/report"
               target="_blank"
-              className="px-3.5 py-1.5 rounded-full bg-[#059669] hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-sm"
+              className="h-9 px-3.5 rounded-lg bg-[#FF4C01] hover:bg-[#E04300] text-white text-xs font-semibold flex items-center gap-1.5 transition-[background-color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
             >
               <FileCheck2 className="w-3.5 h-3.5" />
-              <span>Export PBT Dossier (PDF)</span>
+              <span>Export PDF</span>
             </Link>
 
-            <button
-              type="button"
-              onClick={handleReset}
-              title="Reset Inspection Session"
-              className="p-2 rounded-full bg-white/80 hover:bg-white border border-black/10 text-[#6B6862] hover:text-[#141413] transition cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
+            <span
+              className="h-5 w-px bg-[#141413]/[0.1] hidden md:block mx-0.5"
+              aria-hidden="true"
+            />
+
+            <div className="flex items-center gap-0.5">
+              <Link
+                href="/props"
+                target="_blank"
+                className="h-9 px-2.5 rounded-lg text-xs font-medium text-[#5C5953] hover:text-[#141413] hover:bg-[#141413]/[0.05] flex items-center gap-1.5 transition-[background-color,color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Props</span>
+              </Link>
+
+              <Link
+                href="/badge"
+                target="_blank"
+                className="h-9 px-2.5 rounded-lg text-xs font-medium text-[#5C5953] hover:text-[#141413] hover:bg-[#141413]/[0.05] flex items-center gap-1.5 transition-[background-color,color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                <span>Badge</span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={handleReset}
+                title="Reset inspection session"
+                className="h-9 px-2.5 rounded-lg text-xs font-medium text-[#5C5953] hover:text-[#141413] hover:bg-[#141413]/[0.05] flex items-center gap-1.5 transition-[background-color,color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>
 
       {/* Urgent Supervisor Escalation Alert Banner */}
       {session.supervisorRequested && !session.supervisorConnected && (
-        <div className="bg-rose-50/95 backdrop-blur-md border-b border-rose-200 px-6 py-2.5">
-          <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5 text-sm font-semibold text-rose-900">
-              <Radio className="w-4 h-4 text-[#E11D48] animate-ping shrink-0" />
-              <span>
-                URGENT ESCALATION FROM {session.officerName} (
-                {session.officerBadgeId}): &ldquo;{session.supervisorReason}
-                &rdquo; — Click{" "}
-                <span className="underline decoration-[#E11D48]">
-                  Join Live Officer Channel (HQ RTC)
-                </span>{" "}
-                above to enter multi-party Agora call.
-              </span>
-            </div>
+        <div className="bg-rose-50/95 border-b border-rose-600/20 px-5 sm:px-6 py-2.5">
+          <div className="max-w-[1360px] mx-auto flex items-center gap-2.5 text-[13px] font-medium text-[#881337]">
+            <Radio className="w-4 h-4 text-[#BE123C] shrink-0" />
+            <span>
+              Escalation from {session.officerName} (
+              <span className="font-mono text-xs">{session.officerBadgeId}</span>
+              ): &ldquo;{session.supervisorReason}&rdquo; — Select{" "}
+              <strong className="font-semibold underline decoration-[#BE123C]/60">
+                HQ RTC
+              </strong>{" "}
+              above to join the officer audio channel.
+            </span>
           </div>
         </div>
       )}
 
-      {/* Main Split-Screen Command Grid */}
-      <main className="max-w-[1600px] w-full mx-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 lg:p-6">
-        {/* LEFT COLUMN (5 cols): Live ESP-Mosaico Wi-Fi Camera Feed + Digital Twin + Multilingual Owner Readout + Voice Rig */}
+      {/* Main 2-Column Editorial Workspace */}
+      <main className="max-w-[1360px] w-full mx-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-7 px-5 sm:px-6 py-7 items-start">
+        {/* LEFT COLUMN (5 cols): Evidence & Verdict, Shop-Owner Readout, Voice + Collapsible Twin */}
         <section className="lg:col-span-5 flex flex-col gap-5">
-          {/* Live ESP-Mosaico Wi-Fi Camera Feed Card */}
-          <div className="rounded-3xl bg-white/75 backdrop-blur-xl border border-white/85 shadow-[0_8px_30px_rgba(20,20,19,0.06)] p-5 flex flex-col gap-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="w-8 h-8 rounded-xl bg-[#FF4C01]/10 border border-[#FF4C01]/20 flex items-center justify-center">
-                  <ScanEye className="w-4 h-4 text-[#FF4C01]" />
-                </span>
-                <div>
-                  <h2 className="text-xs font-black uppercase tracking-wider text-[#141413]">
-                    Live ESP-Mosaico Wi-Fi Camera Feed
-                  </h2>
-                  <p className="text-[11px] text-[#6B6862]">
-                    OV3640 real-time preview · Malaysian PBT Vision AI
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={toggleWebcam}
-                className={`px-3 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5 border transition cursor-pointer ${
-                  webcamActive
-                    ? "bg-emerald-50 border-emerald-300 text-[#059669]"
-                    : "bg-white/90 border-black/10 text-[#6B6862] hover:text-[#141413] hover:bg-white"
-                }`}
-              >
-                {webcamActive ? (
-                  <>
-                    <Video className="w-3.5 h-3.5" /> Webcam Fallback ON
-                  </>
-                ) : (
-                  <>
-                    <VideoOff className="w-3.5 h-3.5" /> Laptop Webcam Fallback
-                  </>
-                )}
-              </button>
-            </div>
-
-            {/* Device Telemetry Pill Strip (SSID / IP / Volume / Language / Firmware) */}
-            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono tabular-nums">
-              <span
-                className={`px-2.5 py-1 rounded-full border font-semibold flex items-center gap-1 ${
-                  session.deviceOnline
-                    ? "bg-emerald-50/90 border-emerald-200 text-[#059669]"
-                    : "bg-[#FAF9F6] border-black/[0.08] text-[#6B6862]"
-                }`}
-              >
-                {session.deviceOnline ? (
-                  <Wifi className="w-3 h-3" />
-                ) : (
-                  <WifiOff className="w-3 h-3" />
-                )}
-                {deviceInfo?.ssid || "No Wi-Fi SSID"}
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-[#FAF9F6] border border-black/[0.08] text-[#141413]">
-                IP {deviceInfo?.ip || "—"}
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-[#FAF9F6] border border-black/[0.08] text-[#141413]">
-                VOL {deviceInfo?.volume ?? 80}%
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-[#FF4C01]/10 border border-[#FF4C01]/20 text-[#FF4C01] font-semibold">
-                LANG {deviceInfo?.language || "EN"}
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-[#FAF9F6] border border-black/[0.08] text-[#6B6862] flex items-center gap-1">
-                <Cpu className="w-3 h-3" />
-                {deviceInfo?.firmware || "ESP-Mosaico"}
-              </span>
-            </div>
-
-            {/* Live Camera Viewport */}
-            <div className="relative rounded-2xl overflow-hidden border border-black/10 bg-[#141413] aspect-[16/10] flex items-center justify-center">
-              {webcamActive ? (
-                <>
-                  <video
-                    ref={videoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute top-2.5 left-2.5 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold text-[#059669] border border-emerald-200 flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#059669] animate-pulse" />
-                    LAPTOP WEBCAM FALLBACK → VLM
-                  </div>
-                </>
-              ) : hasEspPreview ? (
-                <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={session.latestLivePreviewUrl!}
-                    alt="Live ESP-Mosaico Wi-Fi Camera Feed"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute top-2.5 left-2.5 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold text-[#FF4C01] border border-[#FF4C01]/25 flex items-center gap-1.5 shadow-xs">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#FF4C01] animate-pulse" />
-                    LIVE ESP-MOSAICO WI-FI STREAM
-                  </div>
-                  <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
-                    <span className="bg-[#141413]/80 backdrop-blur-md text-white px-2.5 py-1 rounded-full text-[10px] font-mono tabular-nums">
-                      {new Date(session.latestLivePreviewAt).toLocaleTimeString(
-                        "en-MY",
-                        { hour12: false }
-                      )}
+          {/* 1. Latest Scanned Evidence & Malaysian Law Visual AI Verdict */}
+          <div className="rounded-2xl bg-white/75 backdrop-blur-xl border border-[#141413]/[0.08] overflow-hidden">
+            <div className="px-5 pt-4 pb-3.5 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#141413]">
+                  Latest Scanned Evidence
+                </h2>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5C5953]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        session.deviceOnline ? "bg-[#059669]" : "bg-[#A8A29E]"
+                      }`}
+                    />
+                    <span className="font-medium text-[#141413]">
+                      ESP-Mosaico
                     </span>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        handleSnapEvidence(
-                          undefined,
-                          undefined,
-                          session.latestLivePreviewUrl || undefined
-                        )
-                      }
-                      className="px-3 py-1 rounded-full bg-[#FF4C01] hover:bg-[#E54200] disabled:opacity-50 text-white text-[11px] font-semibold flex items-center gap-1 shadow-sm transition cursor-pointer"
-                    >
-                      <Camera className="w-3 h-3" />
-                      {busy ? "Scanning..." : "Inspect Live Frame"}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-[#FAF9F6] to-[#F1EDE4] flex flex-col items-center justify-center text-center p-6 gap-2.5">
-                  <div className="w-11 h-11 rounded-2xl bg-[#FF4C01]/10 border border-[#FF4C01]/20 flex items-center justify-center">
-                    <Camera className="w-5 h-5 text-[#FF4C01]" />
-                  </div>
-                  <div className="text-xs font-bold text-[#141413]">
-                    Awaiting ESP-Mosaico Wi-Fi Camera Stream
-                  </div>
-                  <p className="text-[11px] text-[#6B6862] max-w-xs leading-relaxed">
-                    Frames pushed from ESP-Mosaico (<code className="font-mono text-[#141413]">POST /api/device?preview=1</code>) render live here automatically. You can also toggle Laptop Webcam Fallback above.
-                  </p>
+                    <span>
+                      {session.deviceOnline
+                        ? `Online${
+                            deviceInfo?.ssid ? ` · ${deviceInfo.ssid}` : ""
+                          }`
+                        : "Ready"}
+                    </span>
+                  </span>
+                  {session.deviceOnline && deviceInfo?.ip && (
+                    <span className="font-mono text-[11px] tabular-nums text-[#5C5953]">
+                      · {deviceInfo.ip}
+                    </span>
+                  )}
                 </div>
-              )}
-            </div>
-          </div>
+              </div>
 
-          {/* Wearable ESP-Mosaico Digital Twin */}
-          <div className="rounded-3xl bg-white/70 backdrop-blur-xl border border-white/80 shadow-[0_8px_30px_rgba(20,20,19,0.06)] p-5 flex flex-col items-center gap-5">
-            <div className="w-full flex items-center justify-between">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[#6B6862] font-semibold">
-                Wearable Edge · ESP-Mosaico Live Twin
-              </span>
-              <button
-                type="button"
-                onClick={() => setTtsEnabled(!ttsEnabled)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-mono flex items-center gap-1.5 border transition cursor-pointer ${
-                  ttsEnabled
-                    ? "bg-[#FF4C01]/10 border-[#FF4C01]/25 text-[#FF4C01] font-semibold"
-                    : "bg-white/80 border-black/10 text-[#6B6862]"
+              <label
+                className={`h-8 px-3 rounded-lg text-xs font-medium flex items-center gap-1.5 border shrink-0 transition-[background-color,border-color,color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  busy
+                    ? "bg-[#F6F4EE] border-[#141413]/[0.08] text-[#5C5953] opacity-60 cursor-not-allowed"
+                    : "bg-white hover:bg-[#141413]/[0.04] border-[#141413]/[0.12] text-[#141413] cursor-pointer"
                 }`}
               >
-                <Volume2 className="w-3 h-3" />
-                Auto-TTS {ttsEnabled ? "ON" : "MUTED"}
-              </button>
+                <Upload className="w-3.5 h-3.5 text-[#FF4C01]" />
+                <span>{busy ? "Scanning..." : "Upload Photo"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  disabled={busy}
+                  onChange={handlePhotoUpload}
+                  className="sr-only"
+                />
+              </label>
             </div>
 
-            <MosaicoBadgeBezel
-              session={session}
-              onSnap={() => handleSnapEvidence()}
-              onExplainOwner={handleExplainOwner}
-              onEscalate={handleEscalateSupervisor}
-              busy={busy}
-            />
-
-            {/* Live AI Spoken Response Caption Strip */}
-            <div className="w-full rounded-2xl bg-[#FAF9F6]/90 border border-black/[0.06] px-4 py-3">
-              <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#FF4C01] font-semibold mb-1">
-                <Sparkles className="w-3 h-3" />
-                <span>RondaAI Voice Output (Agora Conversational AI)</span>
+            {/* Clean 4:3 Image Viewport (zero overlay clutter) */}
+            <div className="px-5 pb-4">
+              <div className="relative rounded-xl overflow-hidden bg-[#EFECE4]/85 border border-[#141413]/[0.07] aspect-[4/3] flex items-center justify-center">
+                {latestEvidence && latestPhotoUrl ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={latestPhotoUrl}
+                      alt={`Scanned evidence ${latestEvidence.id}`}
+                      className="w-full h-full object-cover"
+                    />
+                    {busy && (
+                      <div className="absolute inset-0 bg-[#141413]/40 backdrop-blur-[2px] flex items-center justify-center">
+                        <span className="px-3.5 py-2 rounded-lg bg-white text-[#141413] text-xs font-medium">
+                          Analyzing with Malaysian Law Visual AI...
+                        </span>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="px-6 py-8 flex flex-col items-center justify-center text-center gap-2">
+                    <div className="w-10 h-10 rounded-xl bg-white/80 border border-[#141413]/[0.08] flex items-center justify-center mb-1">
+                      <Camera
+                        className="w-5 h-5 text-[#5C5953]"
+                        strokeWidth={1.7}
+                      />
+                    </div>
+                    <p className="text-sm font-medium text-[#141413]">
+                      Ready for badge capture
+                    </p>
+                    <p className="text-xs text-[#5C5953] max-w-[34ch] leading-relaxed">
+                      Point ESP-Mosaico and tap Snap &amp; Scan, or upload a
+                      photo above to run Malaysian PBT visual analysis.
+                    </p>
+                    {busy && (
+                      <p className="mt-1 text-xs font-medium text-[#C83800]">
+                        Analyzing scanned photo...
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
-              <p className="text-xs text-[#141413] font-medium leading-relaxed">
-                &ldquo;{lastAgentSpeech}&rdquo;
-              </p>
             </div>
-          </div>
 
-          {/* Multilingual Shop-Owner AI Readout Panel (BM / EN / ZH / TA) */}
-          <div className="rounded-3xl bg-white/75 backdrop-blur-xl border border-white/85 shadow-[0_8px_30px_rgba(20,20,19,0.06)] p-5 flex flex-col gap-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="w-8 h-8 rounded-xl bg-[#FF4C01]/10 border border-[#FF4C01]/20 flex items-center justify-center">
-                  <Languages className="w-4 h-4 text-[#FF4C01]" />
-                </span>
-                <div>
-                  <h2 className="text-xs font-black uppercase tracking-wider text-[#141413]">
-                    Shop-Owner Multilingual AI Readout
-                  </h2>
-                  <p className="text-[11px] text-[#6B6862]">
-                    Plain-language findings &amp; 14-day rectification notice · Auto-speaks on ESP-Mosaico trigger
+            {/* Malaysian Law Visual AI Verdict (separated by hairline, not a nested box) */}
+            {latestEvidence && latestPhotoUrl && (
+              <div className="border-t border-[#141413]/[0.07] px-5 py-4 flex flex-col gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="font-mono font-semibold text-[#141413] tabular-nums">
+                      {latestEvidence.id}
+                    </span>
+                    <span className="text-[#141413]/25">·</span>
+                    <span className="font-medium text-[#141413]">
+                      {CATEGORY_LABEL[latestEvidence.category]}
+                    </span>
+                    <span className="text-[#141413]/25">·</span>
+                    <span
+                      className={`inline-flex items-center gap-1.5 font-medium ${
+                        SEVERITY_META[latestEvidence.severity].textClass
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          SEVERITY_META[latestEvidence.severity].dotClass
+                        }`}
+                      />
+                      {SEVERITY_META[latestEvidence.severity].label}
+                    </span>
+                  </div>
+
+                  <div className="font-mono text-[11px] text-[#5C5953] tabular-nums">
+                    {latestEvidence.spatialProof
+                      ? `${latestEvidence.spatialProof.compassDeg}° ${latestEvidence.spatialProof.compassCardinal} · `
+                      : ""}
+                    {latestEvidence.capturedAt} MYT
+                  </div>
+                </div>
+
+                {latestEvidence.vlmSummary && (
+                  <p className="text-[13px] text-[#141413] leading-relaxed">
+                    {latestEvidence.vlmSummary}
                   </p>
+                )}
+
+                <div className="pt-2.5 border-t border-[#141413]/[0.06] flex items-center justify-between gap-3 text-[11px] text-[#5C5953]">
+                  <span
+                    className="truncate"
+                    title={latestEvidence.bylawReference}
+                  >
+                    § {latestEvidence.bylawReference}
+                  </span>
+                  <span className="font-mono font-medium text-[#047857] tabular-nums shrink-0">
+                    #{latestEvidence.hashSignature}
+                  </span>
                 </div>
               </div>
+            )}
+          </div>
+
+          {/* 2. Shop-Owner Language Readout */}
+          <div className="rounded-2xl bg-white/75 backdrop-blur-xl border border-[#141413]/[0.08] overflow-hidden">
+            <div className="px-5 pt-4 pb-3 flex items-center justify-between gap-3">
+              <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#141413]">
+                Shop-Owner Readout
+              </h2>
 
               <button
                 type="button"
@@ -731,53 +751,54 @@ export default function RondaCommandPortal() {
                   activeReadoutText &&
                   speakAloud(activeReadoutText, activeReadoutLang)
                 }
-                className="px-3 py-1.5 rounded-full bg-[#141413] hover:bg-[#2B2B28] disabled:opacity-35 text-white text-[11px] font-semibold flex items-center gap-1.5 shrink-0 transition cursor-pointer"
+                className="h-8 px-3 rounded-lg bg-[#141413] hover:bg-[#2A2A27] disabled:opacity-35 text-white text-xs font-medium flex items-center gap-1.5 shrink-0 transition-[background-color,opacity] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
               >
-                <Volume2 className="w-3.5 h-3.5 text-[#FF4C01]" />
+                <Volume2 className="w-3.5 h-3.5" />
                 <span>Read Aloud</span>
               </button>
             </div>
 
-            {/* 4 Language Pills: Bahasa Melayu, English, Mandarin, Tamil */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {OWNER_LANGUAGES.map((l) => {
-                const isActive = activeReadoutLang === l.code && Boolean(activeReadoutText);
-                const isLoading = readoutBusyLang === l.code;
-                return (
-                  <button
-                    key={l.code}
-                    type="button"
-                    disabled={readoutBusyLang !== null}
-                    onClick={() => handleExplainOwner(l.code)}
-                    className={`px-2.5 py-2 rounded-xl text-[11px] font-semibold border transition cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
-                      isActive
-                        ? "bg-[#FF4C01] border-[#FF4C01] text-white shadow-[0_4px_12px_rgba(255,76,1,0.22)]"
-                        : "bg-white/90 border-black/10 text-[#141413] hover:border-[#FF4C01]/40 hover:bg-[#FF4C01]/[0.05]"
-                    }`}
-                  >
-                    <span>{isLoading ? "Generating..." : l.label}</span>
-                    <span
-                      className={`text-[9px] font-mono ${
-                        isActive ? "text-white/85" : "text-[#6B6862]"
+            {/* Segmented Language Control */}
+            <div className="px-5 pb-4">
+              <div
+                role="group"
+                aria-label="Shop-owner explanation language"
+                className="grid grid-cols-2 sm:grid-cols-4 p-1 rounded-xl bg-[#141413]/[0.05] gap-1"
+              >
+                {OWNER_LANGUAGES.map((l) => {
+                  const isActive =
+                    activeReadoutLang === l.code && Boolean(activeReadoutText);
+                  const isLoading = readoutBusyLang === l.code;
+                  return (
+                    <button
+                      key={l.code}
+                      type="button"
+                      disabled={readoutBusyLang !== null}
+                      onClick={() => handleExplainOwner(l.code)}
+                      className={`h-8 px-2 rounded-lg text-xs truncate transition-[background-color,color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+                        isActive
+                          ? "bg-white text-[#141413] font-semibold shadow-[0_1px_2px_rgba(20,20,19,0.08)]"
+                          : "text-[#5C5953] hover:text-[#141413] font-medium"
                       }`}
                     >
-                      {l.bcp47}
-                    </span>
-                  </button>
-                );
-              })}
+                      {isLoading ? "Updating..." : l.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Generated Owner Readout Box */}
-            <div className="rounded-2xl bg-[#FAF9F6] border border-black/[0.06] p-3.5">
+            {/* Readout Text (hairline separated, not nested) */}
+            <div className="border-t border-[#141413]/[0.07] px-5 py-4">
               {activeReadoutText ? (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider">
-                    <span className="text-[#FF4C01] font-semibold">
-                      ACTIVE BRIEFING · {activeReadoutLang}
-                    </span>
+                <div className="space-y-2.5">
+                  <p className="text-[13.5px] text-[#141413] leading-relaxed">
+                    {activeReadoutText}
+                  </p>
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#5C5953]">
+                    <span>Plain-language 14-day rectification notice</span>
                     {activeReadout?.timestamp ? (
-                      <span className="text-[#6B6862] tabular-nums">
+                      <span className="font-mono tabular-nums shrink-0">
                         {new Date(activeReadout.timestamp).toLocaleTimeString(
                           "en-MY",
                           { hour12: false }
@@ -786,264 +807,310 @@ export default function RondaCommandPortal() {
                       </span>
                     ) : null}
                   </div>
-                  <p className="text-xs text-[#141413] leading-relaxed font-medium">
-                    {activeReadoutText}
-                  </p>
                 </div>
               ) : (
-                <p className="text-xs text-[#6B6862] leading-relaxed">
-                  Select a language above (or trigger{" "}
-                  <strong className="text-[#141413]">Explain to Owner</strong> on
-                  ESP-Mosaico) to generate &amp; speak an accurate 14-day
-                  rectification explanation for non-Malay-speaking shop owners.
+                <p className="text-[13px] text-[#5C5953] leading-relaxed">
+                  Select a language above or trigger Owner Readout on
+                  ESP-Mosaico to generate and speak a plain-language 14-day
+                  rectification notice.
                 </p>
               )}
             </div>
           </div>
 
-          {/* Voice Push-to-Talk + Quick Stage Demo Controls */}
-          <div className="rounded-3xl bg-white/70 backdrop-blur-xl border border-white/80 shadow-[0_8px_30px_rgba(20,20,19,0.06)] p-5 flex flex-col gap-3.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#141413]">
-                Hands-Free Officer Voice &amp; Sensor Controls
-              </span>
-              <span className="text-[10px] font-mono text-[#6B6862]">
-                Prop Scenes + IMU Simulator
-              </span>
-            </div>
-
-            {/* 1-Click Scene / Sensor Selector for Rehearsal & Live Demo */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {(
-                [
-                  {
-                    cat: "LICENCE" as const,
-                    label: "1. Licence (+4°)",
-                  },
-                  {
-                    cat: "SIGNBOARD" as const,
-                    label: "2. Signboard (+36°)",
-                  },
-                  {
-                    cat: "HYGIENE" as const,
-                    label: "3. Hygiene (-38°)",
-                  },
-                ] as const
-              ).map((p) => (
+          {/* 3. Officer Voice Input & Collapsible Hardware Simulator */}
+          <div className="rounded-2xl bg-white/75 backdrop-blur-xl border border-[#141413]/[0.08] overflow-hidden">
+            <div className="p-5 flex flex-col gap-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#141413]">
+                  Officer Voice Input
+                </h2>
                 <button
-                  key={p.cat}
                   type="button"
-                  onClick={() => applyPresetTelemetry(p.cat)}
-                  className={`px-2.5 py-2 rounded-xl text-[11px] font-semibold border transition cursor-pointer ${
-                    selectedPreset === p.cat
-                      ? "bg-[#FF4C01] border-[#FF4C01] text-white shadow-[0_4px_12px_rgba(255,76,1,0.2)]"
-                      : "bg-white/85 border-black/10 text-[#6B6862] hover:text-[#141413] hover:bg-white"
+                  onClick={() => setTtsEnabled((prev) => !prev)}
+                  className={`h-7 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1.5 border transition-[background-color,border-color,color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+                    ttsEnabled
+                      ? "bg-[#FF4C01]/[0.08] border-[#FF4C01]/25 text-[#C83800]"
+                      : "bg-white border-[#141413]/[0.12] text-[#5C5953] hover:text-[#141413]"
                   }`}
                 >
-                  {p.label}
+                  {ttsEnabled ? (
+                    <Volume2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <VolumeX className="w-3.5 h-3.5" />
+                  )}
+                  <span>{ttsEnabled ? "Auto-TTS On" : "Auto-TTS Muted"}</span>
                 </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => handleSnapEvidence(1.24)}
-                className="px-2.5 py-2 rounded-xl text-[11px] font-semibold border border-amber-300 bg-amber-50/90 hover:bg-amber-100/90 text-[#D97706] transition cursor-pointer"
-              >
-                Test Blur Gate
-              </button>
-            </div>
+              </div>
 
-            {/* Sliders for BMI270 Pitch & BMM150 Compass */}
-            <div className="grid grid-cols-2 gap-3.5 bg-[#FAF9F6]/90 rounded-2xl p-3 border border-black/[0.06] text-[11px] font-mono tabular-nums">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[#6B6862] flex justify-between">
-                  <span>BMI270 Pitch</span>
-                  <span className="text-[#141413] font-semibold">
-                    {pitchDeg}°
-                  </span>
-                </span>
-                <input
-                  type="range"
-                  min={-60}
-                  max={60}
-                  value={pitchDeg}
-                  onChange={(e) => setPitchDeg(Number(e.target.value))}
-                  className="accent-[#FF4C01] cursor-pointer"
-                />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[#6B6862] flex justify-between">
-                  <span>BMM150 Compass</span>
-                  <span className="text-[#141413] font-semibold">
-                    {compassDeg}°
-                  </span>
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={359}
-                  value={compassDeg}
-                  onChange={(e) => setCompassDeg(Number(e.target.value))}
-                  className="accent-[#FF4C01] cursor-pointer"
-                />
-              </label>
-            </div>
+              <p className="text-[13px] text-[#5C5953] leading-relaxed">
+                &ldquo;{lastAgentSpeech}&rdquo;
+              </p>
 
-            {/* Officer Voice Command Input + Push-to-Talk */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                sendVoiceTurn();
-              }}
-              className="flex items-center gap-2"
-            >
-              <button
-                type="button"
-                onClick={startBrowserSpeechRecognition}
-                className={`px-3.5 py-2 rounded-xl font-semibold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition ${
-                  listening
-                    ? "bg-[#E11D48] text-white animate-pulse"
-                    : "bg-[#FF4C01] hover:bg-[#E54200] text-white shadow-[0_4px_12px_rgba(255,76,1,0.2)]"
-                }`}
+              {/* Command Bar */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  sendVoiceTurn();
+                }}
+                className="flex items-center gap-2"
               >
-                <Mic className="w-3.5 h-3.5" />
-                <span>{listening ? "Listening..." : "Speak"}</span>
-              </button>
-              <input
-                type="text"
-                value={voiceInput}
-                onChange={(e) => setVoiceInput(e.target.value)}
-                placeholder='Speak or type officer voice note (e.g. "Uncovered raw chicken by sink")'
-                className="flex-1 rounded-xl bg-white/90 border border-black/10 px-3 py-2 text-xs text-[#141413] placeholder:text-[#6B6862]/70 focus:outline-none focus:border-[#FF4C01]"
-              />
-              <button
-                type="submit"
-                disabled={busy || !voiceInput.trim()}
-                className="p-2 rounded-xl bg-[#141413] hover:bg-[#2B2B28] disabled:opacity-35 text-white transition cursor-pointer"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            </form>
-
-            {/* 1-Click Scripted Voice Utterance Chips for Smooth Demo Rehearsal */}
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {[
-                "Snap licence",
-                "Yes, confirm Class B licence mismatch",
-                "Snap signboard",
-                "Log missing DBKL permit & BM size on signboard",
-                "Uncovered raw chicken beside clogged back sink",
-                "Did I miss anything?",
-                "Patch in Senior Officer",
-              ].map((chip) => (
                 <button
-                  key={chip}
                   type="button"
-                  disabled={busy}
-                  onClick={() => sendVoiceTurn(chip)}
-                  className="text-[11px] px-2.5 py-1 rounded-full bg-white/80 hover:bg-[#FF4C01]/10 border border-black/10 hover:border-[#FF4C01]/35 text-[#141413] transition cursor-pointer"
+                  onClick={startBrowserSpeechRecognition}
+                  className={`h-9 px-3 rounded-lg font-medium text-xs flex items-center gap-1.5 shrink-0 transition-[background-color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+                    listening
+                      ? "bg-[#BE123C] text-white"
+                      : "bg-[#FF4C01] hover:bg-[#E04300] text-white"
+                  }`}
                 >
-                  &ldquo;{chip}&rdquo;
+                  <Mic className="w-3.5 h-3.5" />
+                  <span>{listening ? "Listening" : "Speak"}</span>
                 </button>
-              ))}
+
+                <input
+                  type="text"
+                  value={voiceInput}
+                  onChange={(e) => setVoiceInput(e.target.value)}
+                  placeholder="Speak or type an officer note..."
+                  className="h-9 flex-1 min-w-0 rounded-lg bg-white border border-[#141413]/[0.12] px-3 text-[13px] text-[#141413] placeholder:text-[#5C5953]/70 focus:border-[#FF4C01]"
+                />
+
+                <button
+                  type="submit"
+                  disabled={busy || !voiceInput.trim()}
+                  aria-label="Send officer voice command"
+                  className="h-9 w-9 rounded-lg bg-[#141413] hover:bg-[#2A2A27] disabled:opacity-35 text-white flex items-center justify-center shrink-0 transition-[background-color,opacity] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                </button>
+              </form>
+
+              {/* 4 Concise Single-Line Quick Prompts */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {QUICK_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => sendVoiceTurn(prompt)}
+                    className="h-8 px-2.5 rounded-lg text-left text-xs text-[#141413] bg-[#F6F4EE]/90 hover:bg-[#141413]/[0.06] border border-[#141413]/[0.08] truncate transition-[background-color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer disabled:opacity-50"
+                    title={prompt}
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {/* Collapsible Hardware Digital Twin & Stage Demo Controls */}
+            <details className="group border-t border-[#141413]/[0.07]">
+              <summary className="px-5 py-3.5 flex items-center justify-between text-[13px] font-medium text-[#5C5953] hover:text-[#141413] transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
+                <span className="flex items-center gap-2">
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>Hardware Digital Twin &amp; Demo Controls</span>
+                </span>
+                <ChevronDown className="w-4 h-4 transition-transform duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-open:rotate-180" />
+              </summary>
+
+              <div className="border-t border-[#141413]/[0.06] px-5 py-5 flex flex-col gap-5">
+                {/* Interactive ESP-Mosaico Physical Twin */}
+                <MosaicoBadgeBezel
+                  session={session}
+                  onSnap={() => handleSnapEvidence()}
+                  onExplainOwner={handleExplainOwner}
+                  onEscalate={handleEscalateSupervisor}
+                  busy={busy}
+                />
+
+                {/* Prop Scene Presets & Blur Gate Trigger */}
+                <div className="pt-4 border-t border-[#141413]/[0.07] flex flex-col gap-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        { cat: "LICENCE" as const, label: "Licence (+4°)" },
+                        { cat: "SIGNBOARD" as const, label: "Signboard (+36°)" },
+                        { cat: "HYGIENE" as const, label: "Hygiene (-38°)" },
+                      ] as const
+                    ).map((p) => (
+                      <button
+                        key={p.cat}
+                        type="button"
+                        onClick={() => applyPresetTelemetry(p.cat)}
+                        className={`h-9 px-3 rounded-lg text-xs font-medium border transition-[background-color,border-color,color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+                          selectedPreset === p.cat
+                            ? "bg-[#FF4C01] border-[#FF4C01] text-white"
+                            : "bg-white border-[#141413]/[0.12] text-[#141413] hover:bg-[#141413]/[0.04]"
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+
+                    <button
+                      type="button"
+                      onClick={() => handleSnapEvidence(1.24)}
+                      className="h-9 px-3 rounded-lg text-xs font-medium border border-amber-600/30 bg-amber-500/[0.08] hover:bg-amber-500/[0.15] text-[#9A5200] transition-[background-color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
+                    >
+                      Test Blur Gate
+                    </button>
+                  </div>
+
+                  {/* BMI270 Pitch & BMM150 Compass Sliders */}
+                  <div className="grid grid-cols-2 gap-4 pt-1">
+                    <label className="flex flex-col gap-1.5 text-xs">
+                      <span className="flex justify-between text-[#5C5953]">
+                        <span>BMI270 Pitch</span>
+                        <span className="font-mono font-medium text-[#141413] tabular-nums">
+                          {pitchDeg}°
+                        </span>
+                      </span>
+                      <input
+                        type="range"
+                        min={-60}
+                        max={60}
+                        value={pitchDeg}
+                        onChange={(e) => setPitchDeg(Number(e.target.value))}
+                        className="accent-[#FF4C01] cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1.5 text-xs">
+                      <span className="flex justify-between text-[#5C5953]">
+                        <span>BMM150 Compass</span>
+                        <span className="font-mono font-medium text-[#141413] tabular-nums">
+                          {compassDeg}°
+                        </span>
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={359}
+                        value={compassDeg}
+                        onChange={(e) => setCompassDeg(Number(e.target.value))}
+                        className="accent-[#FF4C01] cursor-pointer"
+                      />
+                    </label>
+                  </div>
+
+                  {/* Additional Rehearsal Prompts */}
+                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[#141413]/[0.06]">
+                    {EXTRA_REHEARSAL_PROMPTS.map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => sendVoiceTurn(chip)}
+                        className="h-7 px-2.5 rounded-lg bg-[#F6F4EE] hover:bg-[#141413]/[0.06] border border-[#141413]/[0.08] text-xs text-[#141413] transition-[background-color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
+                      >
+                        {chip}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </details>
           </div>
         </section>
 
-        {/* RIGHT COLUMN (7 cols): Standard 6-Point Malaysian PBT Checklist + Photo ↔ Finding Evidence Graph + Event Stream */}
+        {/* RIGHT COLUMN (7 cols): Unified Status Strip, 6-Row PBT Checklist, Chain of Custody, Event Log */}
         <section className="lg:col-span-7 flex flex-col gap-5">
-          {/* 4-Metric Compliance & Chain-of-Custody Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-            {(["LICENCE", "SIGNBOARD", "HYGIENE"] as const).map((cat) => {
-              const item = session.checklist[cat];
-              return (
+          {/* 1. Unified Horizontal Status Strip (single frosted surface, 1px vertical hairlines) */}
+          <div className="rounded-2xl bg-white/75 backdrop-blur-xl border border-[#141413]/[0.08] overflow-hidden">
+            <div className="grid grid-cols-2 sm:grid-cols-4">
+              <div className="px-5 py-4 border-r border-b sm:border-b-0 border-[#141413]/[0.08]">
+                <div className="text-xs font-medium text-[#5C5953]">
+                  Checklist
+                </div>
+                <div className="mt-1 text-xl font-semibold tracking-[-0.02em] text-[#141413] tabular-nums">
+                  {stdInspectedCount}/{standardChecklist.length}
+                </div>
+                <div className="mt-0.5 text-xs text-[#5C5953] tabular-nums">
+                  {stdPassCount} passed
+                </div>
+              </div>
+
+              <div className="px-5 py-4 border-b sm:border-b-0 sm:border-r border-[#141413]/[0.08]">
+                <div className="text-xs font-medium text-[#5C5953]">
+                  Violations
+                </div>
                 <div
-                  key={cat}
-                  className={`rounded-2xl p-4 backdrop-blur-xl border shadow-[0_8px_30px_rgba(20,20,19,0.05)] transition-all ${
-                    item.checked
-                      ? "bg-emerald-50/75 border-emerald-200/90"
-                      : "bg-white/70 border-white/80"
+                  className={`mt-1 text-xl font-semibold tracking-[-0.02em] tabular-nums ${
+                    stdViolationCount > 0 ? "text-[#BE123C]" : "text-[#141413]"
                   }`}
                 >
-                  <div className="flex items-center justify-between text-xs font-semibold text-[#6B6862]">
-                    <span>{item.label}</span>
-                    {item.checked ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#059669]" />
-                    ) : (
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-black/[0.05] text-[#6B6862]">
-                        PENDING
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-sm font-black text-[#141413] mt-1.5">
-                    {item.malayLabel}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#6B6862] mt-0.5 tabular-nums">
-                    {item.checked
-                      ? `${item.evidenceIds.join(", ")} Photo-Locked`
-                      : "Awaiting inspection"}
-                  </div>
+                  {stdViolationCount}
                 </div>
-              );
-            })}
+                <div className="mt-0.5 text-xs text-[#5C5953]">
+                  {stdViolationCount === 0 ? "None logged" : "Notice required"}
+                </div>
+              </div>
 
-            <div
-              className={`rounded-2xl p-4 backdrop-blur-xl border shadow-[0_8px_30px_rgba(20,20,19,0.05)] transition-all ${
-                unboundRecords.length > 0
-                  ? "bg-amber-50/85 border-amber-300 animate-pulse"
-                  : "bg-white/70 border-white/80"
-              }`}
-            >
-              <div className="flex items-center justify-between text-xs font-semibold text-[#6B6862]">
-                <span>Guardrail</span>
-                {unboundRecords.length > 0 ? (
-                  <AlertTriangle className="w-4 h-4 text-[#D97706]" />
-                ) : (
-                  <ShieldCheck className="w-4 h-4 text-[#FF4C01]" />
-                )}
+              <div className="px-5 py-4 border-r border-[#141413]/[0.08]">
+                <div className="text-xs font-medium text-[#5C5953]">
+                  Photo-Locked
+                </div>
+                <div className="mt-1 text-xl font-semibold tracking-[-0.02em] text-[#141413] tabular-nums">
+                  {lockedCount}
+                </div>
+                <div className="mt-0.5 text-xs text-[#5C5953] tabular-nums">
+                  of {session.evidence.length} record
+                  {session.evidence.length === 1 ? "" : "s"}
+                </div>
               </div>
-              <div className="text-sm font-black text-[#141413] mt-1.5">
-                {unboundRecords.length === 0
-                  ? "0 Unbound Notes"
-                  : `${unboundRecords.length} Awaiting Proof`}
-              </div>
-              <div className="text-[11px] font-mono text-[#6B6862] mt-0.5 tabular-nums">
-                {lockedCount} Locked Dossier Pair{lockedCount === 1 ? "" : "s"}
+
+              <div
+                className={`px-5 py-4 transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  unboundRecords.length > 0 ? "bg-amber-500/[0.1]" : ""
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#5C5953]">
+                  <span>Guardrail</span>
+                  {unboundRecords.length > 0 ? (
+                    <AlertTriangle className="w-3.5 h-3.5 text-[#9A5200]" />
+                  ) : (
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#047857]" />
+                  )}
+                </div>
+                <div
+                  className={`mt-1 text-xl font-semibold tracking-[-0.02em] tabular-nums ${
+                    unboundRecords.length > 0
+                      ? "text-[#9A5200]"
+                      : "text-[#047857]"
+                  }`}
+                >
+                  {unboundRecords.length === 0
+                    ? "Clear"
+                    : `${unboundRecords.length} Unbound`}
+                </div>
+                <div
+                  className={`mt-0.5 text-xs ${
+                    unboundRecords.length > 0
+                      ? "text-amber-950/80"
+                      : "text-[#5C5953]"
+                  }`}
+                >
+                  {unboundRecords.length === 0
+                    ? "All notes photo-backed"
+                    : "Photo proof needed"}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Standard Malaysian PBT Premises Inspection Checklist Card (6 Interactive Statutory Items) */}
-          <div className="rounded-3xl bg-white/75 backdrop-blur-xl border border-white/85 shadow-[0_8px_30px_rgba(20,20,19,0.06)] p-5 flex flex-col gap-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-black uppercase tracking-wider text-[#141413] flex items-center gap-2">
-                  <ClipboardCheck className="w-4 h-4 text-[#FF4C01]" />
-                  <span>
-                    Standard Malaysian PBT Premises Inspection Checklist
-                  </span>
-                </h2>
-                <p className="text-xs text-[#6B6862] mt-0.5">
-                  Auto-updated by Vision AI &amp; voice logs · Click any item to
-                  cycle PASS / VIOLATION / PENDING (Wi-Fi synced with
-                  ESP-Mosaico).
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums">
-                <span className="px-2.5 py-1 rounded-full bg-[#FAF9F6] border border-black/10 text-[#141413] font-semibold">
-                  {stdInspectedCount}/{standardChecklist.length} Checked
-                </span>
-                <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#059669] font-semibold">
-                  {stdPassCount} Pass
-                </span>
-                <span className="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-[#E11D48] font-semibold">
-                  {stdViolationCount} Violation{stdViolationCount === 1 ? "" : "s"}
-                </span>
-              </div>
+          {/* 2. Standard Malaysian PBT Premises Checklist (6 crisp hairline-divided rows) */}
+          <div className="rounded-2xl bg-white/75 backdrop-blur-xl border border-[#141413]/[0.08] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#141413]/[0.07] flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#141413]">
+                Malaysian PBT Premises Checklist
+              </h2>
+              <p className="text-xs text-[#5C5953]">
+                Synced with Vision AI &amp; badge · Click status to cycle
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="divide-y divide-[#141413]/[0.07]">
               {standardChecklist.map((item) => (
-                <StandardChecklistCard
+                <StandardChecklistRow
                   key={item.id}
                   item={item}
                   onCycle={() => handleToggleChecklistItem(item.id)}
@@ -1052,46 +1119,38 @@ export default function RondaCommandPortal() {
             </div>
           </div>
 
-          {/* Evidence-Linked Cards List */}
-          <div className="rounded-3xl bg-white/70 backdrop-blur-xl border border-white/80 shadow-[0_8px_30px_rgba(20,20,19,0.06)] p-5 flex-1 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-black uppercase tracking-wider text-[#141413] flex items-center gap-2">
-                  <Link2 className="w-4 h-4 text-[#FF4C01]" />
-                  <span>
-                    Real-Time Photo ↔ Finding Chain of Custody (Agora RTM Sync)
-                  </span>
-                </h2>
-                <p className="text-xs text-[#6B6862] mt-0.5">
-                  Every finding is cryptographically &amp; spatially bound to
-                  its supporting photo before the officer leaves the shop.
-                </p>
-              </div>
+          {/* 3. Photo ↔ Finding Chain of Custody */}
+          <div className="rounded-2xl bg-white/75 backdrop-blur-xl border border-[#141413]/[0.08] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#141413]/[0.07] flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#141413]">
+                Evidence Chain of Custody
+              </h2>
+              <p className="text-xs text-[#5C5953]">
+                Photo, spatial orientation, and verbatim transcript bound per
+                finding
+              </p>
             </div>
 
             {session.evidence.length === 0 ? (
-              <div className="flex-1 min-h-[240px] rounded-2xl border-2 border-dashed border-black/10 bg-[#FAF9F6]/60 flex flex-col items-center justify-center text-center p-8 gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#FF4C01]/10 flex items-center justify-center">
-                  <Camera className="w-6 h-6 text-[#FF4C01]" />
+              <div className="px-6 py-12 flex flex-col items-center justify-center text-center gap-2">
+                <div className="w-10 h-10 rounded-xl bg-[#F6F4EE] border border-[#141413]/[0.08] flex items-center justify-center mb-1">
+                  <Link2
+                    className="w-4 h-4 text-[#5C5953]"
+                    strokeWidth={1.8}
+                  />
                 </div>
-                <div className="text-sm font-bold text-[#141413]">
-                  No Evidence Captured Yet
-                </div>
-                <p className="text-xs text-[#6B6862] max-w-md leading-relaxed">
-                  Snap from your physical{" "}
-                  <strong className="text-[#141413]">ESP-Mosaico</strong> over
-                  Wi-Fi, tap <strong className="text-[#141413]">SNAP</strong> on
-                  the badge twin, or speak a hazard first to trigger the{" "}
-                  <strong className="text-[#D97706]">
-                    Amber Missing-Photo Guardrail
-                  </strong>
-                  .
+                <p className="text-sm font-medium text-[#141413]">
+                  No bound evidence yet
+                </p>
+                <p className="text-xs text-[#5C5953] max-w-md leading-relaxed">
+                  Capture a photo from ESP-Mosaico, upload an image, or log a
+                  verbal hazard to activate the missing-photo guardrail.
                 </p>
               </div>
             ) : (
-              <div className="flex flex-col gap-4">
+              <div className="divide-y divide-[#141413]/[0.07]">
                 {session.evidence.map((ev) => (
-                  <EvidenceLinkCard
+                  <EvidenceChainRow
                     key={ev.id}
                     ev={ev}
                     onSnapForPending={() => {
@@ -1109,47 +1168,54 @@ export default function RondaCommandPortal() {
             )}
           </div>
 
-          {/* Real-Time System & Agora Event Stream */}
-          <div className="rounded-3xl bg-white/70 backdrop-blur-xl border border-white/80 shadow-[0_8px_30px_rgba(20,20,19,0.06)] p-4">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#6B6862] font-semibold mb-2.5">
-              Live Edge ↔ Agora SDRTN Telemetry Log
-            </div>
-            <div className="max-h-36 overflow-y-auto space-y-1.5 font-mono text-[11px] tabular-nums">
+          {/* 4. Collapsible Edge & Agora Event Log */}
+          <details className="group rounded-2xl bg-white/75 backdrop-blur-xl border border-[#141413]/[0.08] overflow-hidden">
+            <summary className="px-5 py-3.5 flex items-center justify-between text-[13px] font-medium text-[#5C5953] hover:text-[#141413] transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
+              <span>
+                Edge &amp; Agora Event Log{" "}
+                <span className="font-mono text-xs tabular-nums text-[#5C5953]">
+                  ({session.activityLog.length})
+                </span>
+              </span>
+              <ChevronDown className="w-4 h-4 transition-transform duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-open:rotate-180" />
+            </summary>
+
+            <div className="border-t border-[#141413]/[0.07] max-h-56 overflow-y-auto divide-y divide-[#141413]/[0.05]">
               {session.activityLog.map((log) => (
                 <div
                   key={log.id}
-                  className="flex items-start gap-2 text-[#141413]"
+                  className="px-5 py-2.5 flex items-baseline gap-3 text-xs"
                 >
-                  <span className="text-[#6B6862] shrink-0">
-                    [{log.timestamp}]
+                  <span className="font-mono text-[11px] text-[#5C5953] tabular-nums shrink-0">
+                    {log.timestamp}
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
+                    className={`text-[11px] font-semibold shrink-0 w-24 ${
                       log.actor === "AGORA_RTC" || log.actor === "SUPERVISOR"
-                        ? "bg-rose-50 text-[#E11D48] border border-rose-200"
+                        ? "text-[#BE123C]"
                         : log.actor === "ESP_MOSAICO"
-                        ? "bg-[#FF4C01]/10 text-[#FF4C01] border border-[#FF4C01]/20"
+                        ? "text-[#C83800]"
                         : log.actor === "OFFICER"
-                        ? "bg-emerald-50 text-[#059669] border border-emerald-200"
-                        : "bg-black/[0.05] text-[#141413] border border-black/10"
+                        ? "text-[#047857]"
+                        : "text-[#141413]"
                     }`}
                   >
-                    {log.actor}
+                    {log.actor.replace(/_/g, " ")}
                   </span>
-                  <span className="leading-snug text-[#141413]/90">
+                  <span className="text-[#141413]/90 leading-snug min-w-0">
                     {log.message}
                   </span>
                 </div>
               ))}
             </div>
-          </div>
+          </details>
         </section>
       </main>
     </div>
   );
 }
 
-function StandardChecklistCard({
+function StandardChecklistRow({
   item,
   onCycle,
 }: {
@@ -1158,74 +1224,63 @@ function StandardChecklistCard({
 }) {
   const isPass = item.status === "PASS";
   const isViolation = item.status === "VIOLATION";
+  const displayCode = item.code.replace(/^PBT-/, "");
 
   return (
-    <button
-      type="button"
-      onClick={onCycle}
-      title="Click to cycle status: PENDING → PASS → VIOLATION → PENDING"
-      className={`text-left rounded-2xl p-3.5 border transition-all cursor-pointer flex flex-col justify-between gap-2 hover:shadow-sm active:scale-[0.99] ${
-        isViolation
-          ? "bg-rose-50/70 border-rose-300/90 hover:border-rose-400"
-          : isPass
-          ? "bg-emerald-50/70 border-emerald-300/90 hover:border-emerald-400"
-          : "bg-[#FAF9F6]/90 border-black/[0.08] hover:border-[#FF4C01]/35 hover:bg-white"
-      }`}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="px-1.5 py-0.5 rounded-md bg-[#141413] text-white font-mono text-[10px] font-bold">
-            {item.code}
-          </span>
-          <span className="px-2 py-0.5 rounded-full bg-[#FF4C01]/10 border border-[#FF4C01]/20 text-[#FF4C01] font-mono text-[9px] font-bold">
-            {item.category}
-          </span>
-          {item.linkedEvidenceId && (
-            <span className="px-2 py-0.5 rounded-full bg-white border border-black/10 text-[#141413] font-mono text-[9px] font-semibold">
-              {item.linkedEvidenceId}
+    <div className="px-5 py-3.5 flex items-start sm:items-center justify-between gap-4 hover:bg-[#141413]/[0.02] transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]">
+      <div className="flex items-start gap-3.5 min-w-0 flex-1">
+        <span className="font-mono text-xs font-semibold tabular-nums text-[#5C5953] pt-0.5 w-5 shrink-0">
+          {displayCode}
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="text-[13.5px] font-semibold text-[#141413]">
+              {item.title}
             </span>
+            <span className="text-xs text-[#5C5953]">{item.malayTitle}</span>
+          </div>
+
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#5C5953]">
+            <span className="truncate">§ {item.lawRef}</span>
+            {item.linkedEvidenceId && (
+              <span className="font-mono text-[11px] font-medium text-[#141413] bg-[#141413]/[0.06] px-1.5 py-0.5 rounded tabular-nums shrink-0">
+                {item.linkedEvidenceId}
+              </span>
+            )}
+          </div>
+
+          {item.note && (
+            <p className="mt-1 text-xs text-[#141413]/85 leading-snug">
+              {item.note}
+            </p>
           )}
         </div>
+      </div>
 
-        <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold shrink-0 flex items-center gap-1 border ${
-            isViolation
-              ? "bg-[#E11D48] text-white border-[#E11D48]"
-              : isPass
-              ? "bg-[#059669] text-white border-[#059669]"
-              : "bg-white text-[#6B6862] border-black/10"
-          }`}
-        >
-          {isPass && <CheckCircle2 className="w-3 h-3" />}
-          {isViolation && <AlertTriangle className="w-3 h-3" />}
-          {item.status}
+      <button
+        type="button"
+        onClick={onCycle}
+        title="Click to cycle status: Pending, Pass, or Violation"
+        className={`h-8 min-w-[94px] px-3 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 border shrink-0 transition-[background-color,border-color,color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+          isViolation
+            ? "bg-rose-500/[0.1] border-rose-600/25 text-[#BE123C] hover:bg-rose-500/[0.16]"
+            : isPass
+            ? "bg-emerald-500/[0.1] border-emerald-600/25 text-[#047857] hover:bg-emerald-500/[0.16]"
+            : "bg-white border-[#141413]/[0.12] text-[#5C5953] hover:border-[#141413]/25 hover:text-[#141413]"
+        }`}
+      >
+        {isPass && <CheckCircle2 className="w-3.5 h-3.5" />}
+        {isViolation && <AlertTriangle className="w-3.5 h-3.5" />}
+        <span>
+          {isPass ? "Pass" : isViolation ? "Violation" : "Pending"}
         </span>
-      </div>
-
-      <div>
-        <div className="text-xs font-extrabold text-[#141413] leading-snug">
-          {item.title}
-        </div>
-        <div className="text-[11px] text-[#6B6862] leading-snug mt-0.5">
-          {item.malayTitle}
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <div className="text-[10px] font-mono text-[#6B6862] leading-snug">
-          § {item.lawRef}
-        </div>
-        {item.note && (
-          <div className="text-[10px] text-[#141413]/85 bg-white/80 rounded-lg px-2 py-1 border border-black/[0.05] line-clamp-2">
-            {item.note}
-          </div>
-        )}
-      </div>
-    </button>
+      </button>
+    </div>
   );
 }
 
-function EvidenceLinkCard({
+function EvidenceChainRow({
   ev,
   onSnapForPending,
   onQuickConfirm,
@@ -1236,145 +1291,145 @@ function EvidenceLinkCard({
 }) {
   const isLocked = ev.status === "LOCKED";
   const isPendingPhoto = ev.status === "PENDING_PHOTO";
+  const severity = SEVERITY_META[ev.severity];
 
   return (
     <div
-      className={`rounded-2xl border p-4 transition-all shadow-xs ${
-        isLocked
-          ? "bg-white/90 border-emerald-300/90"
-          : isPendingPhoto
-          ? "bg-amber-50/85 border-amber-300"
-          : "bg-white/90 border-[#FF4C01]/35"
+      className={`p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-start ${
+        isPendingPhoto ? "bg-amber-500/[0.04]" : ""
       }`}
     >
-      <div className="grid grid-cols-1 md:grid-cols-11 gap-3.5 items-center">
-        {/* LEFT (5 cols): Supporting Photo + Spatial Orientation Proof */}
-        <div className="md:col-span-5">
-          {ev.photoDataUrl ? (
-            <div className="relative rounded-xl overflow-hidden border border-black/10 bg-[#141413]">
+      {/* Left (5 cols): Photo Thumbnail OR Unmistakable Amber Guardrail */}
+      <div className="md:col-span-5">
+        {ev.photoDataUrl ? (
+          <div>
+            <div className="rounded-xl overflow-hidden border border-[#141413]/[0.08] bg-[#EFECE4]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={ev.photoDataUrl}
-                alt={`${ev.id} evidence`}
-                className="w-full h-44 object-cover"
+                alt={`Evidence ${ev.id}`}
+                className="w-full aspect-[4/3] object-cover"
               />
-              {ev.spatialProof && (
-                <div className="bg-[#FAF9F6] border-t border-black/[0.06] px-3 py-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono text-[#141413] tabular-nums">
-                  <span className="flex items-center gap-1 font-medium">
-                    <Compass className="w-3 h-3 text-[#FF4C01]" />
-                    {ev.spatialProof.compassDeg}°{" "}
-                    {ev.spatialProof.compassCardinal} ·{" "}
-                    {ev.spatialProof.angleLabel}
-                  </span>
-                  <span className="text-[#059669] font-semibold">
-                    IMU {ev.spatialProof.blurCheck}
-                  </span>
-                </div>
-              )}
             </div>
-          ) : (
-            <div className="h-44 rounded-xl border-2 border-dashed border-amber-400 bg-amber-50/80 flex flex-col items-center justify-center p-4 text-center gap-2">
-              <AlertOctagon className="w-7 h-7 text-[#D97706] animate-bounce" />
-              <div className="text-xs font-extrabold text-amber-950 uppercase">
-                Missing Supporting Photo ({ev.id})
+            {ev.spatialProof && (
+              <div className="mt-2 flex items-center justify-between gap-2 font-mono text-[11px] text-[#5C5953] tabular-nums">
+                <span className="truncate">
+                  {ev.spatialProof.compassDeg}°{" "}
+                  {ev.spatialProof.compassCardinal} ·{" "}
+                  {ev.spatialProof.angleLabel}
+                </span>
+                <span
+                  className={`shrink-0 font-medium ${
+                    ev.spatialProof.blurCheck === "PASS"
+                      ? "text-[#047857]"
+                      : "text-[#9A5200]"
+                  }`}
+                >
+                  IMU {ev.spatialProof.blurCheck === "PASS" ? "Pass" : "Shaky"}
+                </span>
               </div>
-              <p className="text-[11px] text-amber-900/80">
-                Guardrail active: verbal finding cannot close without photo
-                proof.
-              </p>
-              <button
-                type="button"
-                onClick={onSnapForPending}
-                className="mt-1 px-3 py-1.5 rounded-full bg-[#D97706] hover:bg-amber-700 text-white font-semibold text-xs flex items-center gap-1.5 transition cursor-pointer"
-              >
-                <Camera className="w-3.5 h-3.5" />
-                Snap Supporting Photo Now
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* CENTER (1 col): Bidirectional Link Status Badge */}
-        <div className="md:col-span-1 flex flex-col items-center justify-center py-1">
-          <div
-            className={`w-9 h-9 rounded-full flex items-center justify-center border ${
-              isLocked
-                ? "bg-emerald-50 border-emerald-300 text-[#059669]"
-                : "bg-amber-50 border-amber-300 text-[#D97706] animate-pulse"
-            }`}
-          >
-            <Link2 className="w-4 h-4" />
+            )}
           </div>
-          <span className="text-[9px] font-mono font-semibold mt-1 text-[#6B6862] text-center">
-            {isLocked ? "BOUND" : "OPEN"}
+        ) : (
+          <div className="rounded-xl border border-amber-600/35 bg-amber-500/[0.09] p-4 flex flex-col items-start justify-between gap-3">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-amber-950">
+                <AlertOctagon className="w-4 h-4 text-[#B45309] shrink-0" />
+                <span>Missing Supporting Photo</span>
+              </div>
+              <p className="text-xs text-amber-950/85 leading-relaxed">
+                Guardrail active for{" "}
+                <span className="font-mono font-semibold">{ev.id}</span>. Verbal
+                findings require photo proof before closing.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onSnapForPending}
+              className="h-9 px-3.5 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white font-semibold text-xs flex items-center gap-1.5 transition-[background-color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>Snap Supporting Photo</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Right (7 cols): Verdict, Verbatim Transcript, Statutory Citation, Hash */}
+      <div className="md:col-span-7 flex flex-col gap-3 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono font-semibold text-[#141413] tabular-nums">
+              {ev.id}
+            </span>
+            <span className="text-[#141413]/25">·</span>
+            <span className="font-medium text-[#141413]">
+              {CATEGORY_LABEL[ev.category]}
+            </span>
+            <span className="text-[#141413]/25">·</span>
+            <span
+              className={`inline-flex items-center gap-1 font-medium ${
+                isLocked ? "text-[#047857]" : "text-[#9A5200]"
+              }`}
+            >
+              {isLocked ? (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              ) : (
+                <Link2 className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {isLocked
+                  ? "Photo-Locked"
+                  : isPendingPhoto
+                  ? "Awaiting Photo"
+                  : "Awaiting Confirmation"}
+              </span>
+            </span>
+          </div>
+
+          <span
+            className={`inline-flex items-center gap-1.5 font-medium ${severity.textClass}`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${severity.dotClass}`} />
+            <span>{severity.label}</span>
           </span>
         </div>
 
-        {/* RIGHT (5 cols): Linked Finding, VLM Extraction, Officer Quote & Bylaw */}
-        <div className="md:col-span-5 flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <div className="flex items-center gap-1.5">
-              <span className="px-2 py-0.5 rounded-md bg-[#141413] text-white font-mono text-xs font-bold tabular-nums">
-                {ev.id}
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#FF4C01]/10 border border-[#FF4C01]/25 text-[#FF4C01] text-[11px] font-bold">
-                {ev.category}
-              </span>
-            </div>
-            <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${
-                ev.severity === "COMPLIANT"
-                  ? "bg-emerald-50 text-[#059669] border-emerald-200"
-                  : ev.severity === "CRITICAL_HAZARD"
-                  ? "bg-rose-50 text-[#E11D48] border-rose-200"
-                  : ev.severity === "CLASS_B_VIOLATION"
-                  ? "bg-amber-50 text-[#D97706] border-amber-200"
-                  : "bg-orange-50 text-[#FF4C01] border-orange-200"
-              }`}
-            >
-              {ev.severity.replace(/_/g, " ")}
-            </span>
-          </div>
+        {ev.vlmSummary && (
+          <p className="text-[13px] text-[#141413] leading-relaxed">
+            {ev.vlmSummary}
+          </p>
+        )}
 
-          {ev.vlmSummary && (
-            <div className="rounded-xl bg-[#FAF9F6] border border-black/[0.06] p-2.5 text-xs text-[#141413]">
-              <span className="text-[10px] font-mono uppercase tracking-wide text-[#FF4C01] font-semibold block mb-0.5">
-                Vision AI OCR &amp; Inspection
-              </span>
-              {ev.vlmSummary}
-            </div>
-          )}
-
-          {ev.officerVoiceQuote ? (
-            <div className="rounded-xl bg-emerald-50/80 border border-emerald-200 p-2.5 text-xs text-emerald-950">
-              <span className="text-[10px] font-mono uppercase tracking-wide text-[#059669] font-semibold block mb-0.5">
-                Officer Verbatim Voice Transcript
-              </span>
+        {ev.officerVoiceQuote ? (
+          <div className="flex items-start gap-2 pt-2 border-t border-[#141413]/[0.06] text-[13px] text-[#141413]">
+            <Mic className="w-3.5 h-3.5 text-[#047857] shrink-0 mt-1" />
+            <p className="leading-relaxed">
               &ldquo;{ev.officerVoiceQuote}&rdquo;
-            </div>
-          ) : (
-            <div className="rounded-xl bg-[#FF4C01]/[0.06] border border-[#FF4C01]/25 p-2.5 flex items-center justify-between gap-2">
-              <span className="text-xs text-[#141413] font-medium">
-                Awaiting officer voice confirmation...
-              </span>
-              <button
-                type="button"
-                onClick={onQuickConfirm}
-                className="px-3 py-1 rounded-full bg-[#FF4C01] hover:bg-[#E54200] text-white font-semibold text-[11px] shrink-0 transition cursor-pointer"
-              >
-                Confirm &amp; Lock
-              </button>
-            </div>
-          )}
-
-          <div className="flex items-center justify-between text-[10px] font-mono text-[#6B6862] pt-0.5 tabular-nums">
-            <span className="truncate max-w-[70%]" title={ev.bylawReference}>
-              § {ev.bylawReference}
-            </span>
-            <span className="text-[#059669] font-semibold">
-              #{ev.hashSignature}
-            </span>
+            </p>
           </div>
+        ) : (
+          <div className="pt-2 border-t border-[#141413]/[0.06] flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-[#5C5953]">
+              Awaiting officer voice confirmation
+            </span>
+            <button
+              type="button"
+              onClick={onQuickConfirm}
+              className="h-8 px-3 rounded-lg bg-[#FF4C01] hover:bg-[#E04300] text-white font-semibold text-xs shrink-0 transition-[background-color] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
+            >
+              Confirm &amp; Lock
+            </button>
+          </div>
+        )}
+
+        <div className="pt-2.5 border-t border-[#141413]/[0.06] flex items-center justify-between gap-3 text-[11px] text-[#5C5953]">
+          <span className="truncate" title={ev.bylawReference}>
+            § {ev.bylawReference}
+          </span>
+          <span className="font-mono font-medium text-[#047857] tabular-nums shrink-0">
+            #{ev.hashSignature}
+          </span>
         </div>
       </div>
     </div>
