@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "ronda_state.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -11,6 +12,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/timers.h"
+#include "mbedtls/platform_util.h"
 #include "nvs.h"
 
 #define RONDA_NVS_NAMESPACE "ronda_cfg"
@@ -35,6 +37,7 @@ const ronda_lang_meta_t RONDA_LANG_META[RONDA_LANG_COUNT] = {
 
 static SemaphoreHandle_t s_lock;
 static ronda_state_t s_state;
+static char s_custom_pass[65];
 static esp_codec_dev_handle_t s_speaker;
 static bool s_speaker_ready;
 static TimerHandle_t s_haptic_timer;
@@ -53,19 +56,87 @@ static void unlock_state(void)
     }
 }
 
-static void nvs_load_app_settings(uint8_t *volume, uint8_t *lang_idx)
+static bool normalize_server_url(const char *raw, char *out, size_t out_size)
+{
+    if (!raw || !out || out_size < 16) {
+        return false;
+    }
+
+    while (*raw && isspace((unsigned char)*raw)) {
+        ++raw;
+    }
+    size_t len = strlen(raw);
+    while (len > 0 && isspace((unsigned char)raw[len - 1])) {
+        --len;
+    }
+    if (len == 0) {
+        return false;
+    }
+
+    char tmp[128];
+    if (len >= sizeof(tmp)) {
+        len = sizeof(tmp) - 1;
+    }
+    memcpy(tmp, raw, len);
+    tmp[len] = '\0';
+
+    if (strncasecmp(tmp, "http://", 7) != 0 && strncasecmp(tmp, "https://", 8) != 0) {
+        bool local_hint = isdigit((unsigned char)tmp[0]) ||
+                          strncasecmp(tmp, "localhost", 9) == 0;
+        strlcpy(out, local_hint ? "http://" : "https://", out_size);
+        strlcat(out, tmp, out_size);
+    } else {
+        strlcpy(out, tmp, out_size);
+    }
+
+    /* Strip trailing slashes */
+    size_t out_len = strlen(out);
+    while (out_len > 8 && out[out_len - 1] == '/') {
+        out[--out_len] = '\0';
+    }
+
+    /* Strip accidentally pasted /api/device suffix */
+    const size_t suffix_len = strlen("/api/device");
+    if (out_len > suffix_len + 8 &&
+        strcasecmp(out + out_len - suffix_len, "/api/device") == 0) {
+        out[out_len - suffix_len] = '\0';
+    }
+
+    return out[0] != '\0';
+}
+
+static void nvs_load_app_settings(void)
 {
     nvs_handle_t handle;
     if (nvs_open(RONDA_NVS_NAMESPACE, NVS_READONLY, &handle) != ESP_OK) {
         return;
     }
-    uint8_t v = *volume;
-    uint8_t l = *lang_idx;
+    uint8_t v = s_state.volume;
+    uint8_t l = s_state.lang_idx;
     if (nvs_get_u8(handle, "volume", &v) == ESP_OK && v <= 100) {
-        *volume = v;
+        s_state.volume = v;
     }
     if (nvs_get_u8(handle, "lang_idx", &l) == ESP_OK && l < RONDA_LANG_COUNT) {
-        *lang_idx = l;
+        s_state.lang_idx = l;
+    }
+
+    size_t ssid_len = sizeof(s_state.custom_ssid);
+    if (nvs_get_str(handle, "custom_ssid", s_state.custom_ssid, &ssid_len) != ESP_OK) {
+        s_state.custom_ssid[0] = '\0';
+    }
+
+    size_t pass_len = sizeof(s_custom_pass);
+    if (nvs_get_str(handle, "custom_pass", s_custom_pass, &pass_len) != ESP_OK) {
+        s_custom_pass[0] = '\0';
+    }
+
+    char saved_url[128] = {0};
+    size_t url_len = sizeof(saved_url);
+    if (nvs_get_str(handle, "server_url", saved_url, &url_len) == ESP_OK) {
+        char norm[128];
+        if (normalize_server_url(saved_url, norm, sizeof(norm))) {
+            strlcpy(s_state.server_url, norm, sizeof(s_state.server_url));
+        }
     }
     nvs_close(handle);
 }
@@ -96,11 +167,13 @@ esp_err_t ronda_state_init(void)
     }
 
     memset(&s_state, 0, sizeof(s_state));
+    memset(s_custom_pass, 0, sizeof(s_custom_pass));
     s_state.active_screen = RONDA_SCREEN_MAIN;
     s_state.volume = 70;
     s_state.lang_idx = 0; /* EN */
     strlcpy(s_state.wifi_ip, "Not Connected", sizeof(s_state.wifi_ip));
     strlcpy(s_state.wifi_ssid, "Unconfigured", sizeof(s_state.wifi_ssid));
+    strlcpy(s_state.server_url, RONDA_SERVER_BASE_URL, sizeof(s_state.server_url));
     strlcpy(s_state.banner, "Ready for premises inspection", sizeof(s_state.banner));
     strlcpy(s_state.subtext, "Tap Snap Evidence or toggle Agora AI", sizeof(s_state.subtext));
     strlcpy(s_state.camera_status, "Starting Camera...", sizeof(s_state.camera_status));
@@ -114,13 +187,15 @@ esp_err_t ronda_state_init(void)
         strlcpy(s_state.mac_str, "00:00:00:00:00:00", sizeof(s_state.mac_str));
     }
 
-    nvs_load_app_settings(&s_state.volume, &s_state.lang_idx);
+    nvs_load_app_settings();
 
     (void)bsp_motor_init();
     s_haptic_timer = xTimerCreate("haptic_off", pdMS_TO_TICKS(30), pdFALSE, NULL, haptic_timer_cb);
 
-    ESP_LOGI(TAG, "State initialized: MAC=%s vol=%u%% lang=%s",
-             s_state.mac_str, s_state.volume, RONDA_LANG_META[s_state.lang_idx].code);
+    ESP_LOGI(TAG, "State initialized: MAC=%s vol=%u%% lang=%s custom_wifi=%s url=%s",
+             s_state.mac_str, s_state.volume, RONDA_LANG_META[s_state.lang_idx].code,
+             s_state.custom_ssid[0] ? s_state.custom_ssid : "(none)",
+             s_state.server_url);
     return ESP_OK;
 }
 
@@ -230,6 +305,93 @@ void ronda_state_set_server_reachable(bool reachable)
     lock_state();
     s_state.server_reachable = reachable;
     unlock_state();
+}
+
+void ronda_state_get_server_url(char *out, size_t out_size)
+{
+    if (!out || out_size == 0) {
+        return;
+    }
+    lock_state();
+    const char *src = (s_state.server_url[0] != '\0') ? s_state.server_url : RONDA_SERVER_BASE_URL;
+    strlcpy(out, src, out_size);
+    unlock_state();
+}
+
+bool ronda_state_get_custom_wifi(char *ssid_out, size_t ssid_size,
+                                 char *pass_out, size_t pass_size)
+{
+    bool has_ssid = false;
+    lock_state();
+    has_ssid = (s_state.custom_ssid[0] != '\0');
+    if (ssid_out && ssid_size > 0) {
+        strlcpy(ssid_out, s_state.custom_ssid, ssid_size);
+    }
+    if (pass_out && pass_size > 0) {
+        strlcpy(pass_out, s_custom_pass, pass_size);
+    }
+    unlock_state();
+    return has_ssid;
+}
+
+esp_err_t ronda_state_set_wifi_and_url(const char *ssid, const char *pass, const char *server_url)
+{
+    bool update_wifi = (ssid && ssid[0] != '\0');
+    char norm_url[128] = {0};
+    bool update_url = normalize_server_url(server_url, norm_url, sizeof(norm_url));
+
+    char ssid_copy[33] = {0};
+    char pass_copy[65] = {0};
+    char url_copy[128] = {0};
+
+    lock_state();
+    if (update_wifi) {
+        strlcpy(s_state.custom_ssid, ssid, sizeof(s_state.custom_ssid));
+        strlcpy(s_custom_pass, pass ? pass : "", sizeof(s_custom_pass));
+    }
+    if (update_url) {
+        strlcpy(s_state.server_url, norm_url, sizeof(s_state.server_url));
+    }
+    strlcpy(ssid_copy, s_state.custom_ssid, sizeof(ssid_copy));
+    strlcpy(pass_copy, s_custom_pass, sizeof(pass_copy));
+    strlcpy(url_copy, s_state.server_url, sizeof(url_copy));
+    unlock_state();
+
+    nvs_handle_t handle;
+    esp_err_t err = nvs_open(RONDA_NVS_NAMESPACE, NVS_READWRITE, &handle);
+    if (err == ESP_OK) {
+        if (update_wifi) {
+            (void)nvs_set_str(handle, "custom_ssid", ssid_copy);
+            (void)nvs_set_str(handle, "custom_pass", pass_copy);
+        }
+        if (update_url) {
+            (void)nvs_set_str(handle, "server_url", url_copy);
+        }
+        err = nvs_commit(handle);
+        nvs_close(handle);
+    }
+
+    mbedtls_platform_zeroize(pass_copy, sizeof(pass_copy));
+    ESP_LOGI(TAG, "Saved config in NVS (%s): wifi=%s url=%s",
+             esp_err_to_name(err),
+             ssid_copy[0] ? ssid_copy : "(unchanged)",
+             url_copy);
+    return err;
+}
+
+void ronda_state_set_ap_mode(bool active)
+{
+    lock_state();
+    s_state.ap_mode_active = active;
+    unlock_state();
+}
+
+bool ronda_state_is_ap_mode(void)
+{
+    lock_state();
+    bool active = s_state.ap_mode_active;
+    unlock_state();
+    return active;
 }
 
 uint8_t ronda_state_set_volume(int new_volume)

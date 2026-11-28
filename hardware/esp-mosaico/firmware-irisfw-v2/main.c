@@ -46,11 +46,13 @@ void app_main(void)
     ESP_ERROR_CHECK(nvs_flash_init());
     iris_ota_support_start();
 
-    ESP_LOGI(TAG, "Starting %s (%s) -> %s",
-             RONDA_FIRMWARE_LABEL, RONDA_HARDWARE_LABEL, RONDA_SERVER_BASE_URL);
+    ESP_LOGI(TAG, "Starting %s (%s)", RONDA_FIRMWARE_LABEL, RONDA_HARDWARE_LABEL);
 
     /* 2. Shared app state, NVS settings, haptic motor & ES8311 speaker codec */
     ESP_ERROR_CHECK(ronda_state_init());
+    char active_url[128];
+    ronda_state_get_server_url(active_url, sizeof(active_url));
+    ESP_LOGI(TAG, "Active RondaAI Server URL: %s", active_url);
     (void)ronda_audio_init();
 
     /* 3. Camera PSRAM buffers + PPA client (camera sensor opens on-demand on Screen 2) */

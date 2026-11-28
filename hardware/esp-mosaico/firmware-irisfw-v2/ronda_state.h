@@ -2,6 +2,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include "esp_err.h"
 
@@ -9,8 +10,9 @@
 extern "C" {
 #endif
 
-#define RONDA_SERVER_BASE_URL      "https://establishing-wireless-ownership-tokyo.trycloudflare.com"
-#define RONDA_SERVER_HOST_DISPLAY  "establishing-wireless...trycloudflare.com"
+#define RONDA_SERVER_BASE_URL      "https://floyd-masters-fought-device.trycloudflare.com"
+#define RONDA_SETUP_AP_SSID        "RondaAI-Setup"
+#define RONDA_SETUP_AP_URL         "http://192.168.4.1"
 #define RONDA_FIRMWARE_ID          "RondaAI-IoT-v2"
 #define RONDA_FIRMWARE_LABEL       "RondaAI IoT v2.0"
 #define RONDA_HARDWARE_LABEL       "ESP-Mosaico S31"
@@ -50,10 +52,13 @@ typedef struct {
     bool wifi_configured;
     bool wifi_connecting;
     bool wifi_connected;
+    bool ap_mode_active;
     int8_t wifi_rssi;
     char wifi_ssid[33];
     char wifi_ip[20];
     char mac_str[20];
+    char custom_ssid[33];
+    char server_url[128];
     bool server_reachable;
 
     /* Settings (persisted in app NVS) */
@@ -90,6 +95,12 @@ ronda_screen_t ronda_state_get_screen(void);
 void ronda_state_set_wifi(bool configured, bool connecting, bool connected,
                           const char *ssid, const char *ip, int8_t rssi);
 void ronda_state_set_server_reachable(bool reachable);
+void ronda_state_get_server_url(char *out, size_t out_size);
+bool ronda_state_get_custom_wifi(char *ssid_out, size_t ssid_size,
+                                 char *pass_out, size_t pass_size);
+esp_err_t ronda_state_set_wifi_and_url(const char *ssid, const char *pass, const char *server_url);
+void ronda_state_set_ap_mode(bool active);
+bool ronda_state_is_ap_mode(void);
 
 uint8_t ronda_state_set_volume(int new_volume);
 uint8_t ronda_state_set_language(uint8_t lang_idx);

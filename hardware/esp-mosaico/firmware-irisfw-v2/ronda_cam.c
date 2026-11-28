@@ -24,9 +24,7 @@ static const char *TAG = "ronda_cam";
 #define PREVIEW_CROP_SIZE         640U
 #define PREVIEW_BUFFER_ALIGNMENT  128U
 #define MAX_JPEG_WORK_SIZE        (160 * 1024)
-#define PREVIEW_UPLOAD_PERIOD_MS  1200U
 #define SNAP_JPEG_QUALITY         80
-#define PREVIEW_JPEG_QUALITY      58
 #define CAPTURE_FAILURE_LIMIT     3U
 
 static ppa_client_handle_t s_ppa;
@@ -172,7 +170,6 @@ static esp_err_t encode_rgb565_to_jpeg(uint8_t quality, int *out_size)
 static void ronda_cam_task(void *arg)
 {
     (void)arg;
-    TickType_t last_preview_upload = 0;
     uint32_t consecutive_failures = 0;
     bool restart_tried = false;
 
@@ -213,7 +210,6 @@ static void ronda_cam_task(void *arg)
             ESP_LOGI(TAG, "Onboard camera streaming live on Left H2");
             consecutive_failures = 0;
             restart_tried = false;
-            last_preview_upload = xTaskGetTickCount();
             ronda_state_set_camera(true, "LIVE");
             ronda_ui_request_refresh();
         }
@@ -266,7 +262,7 @@ static void ronda_cam_task(void *arg)
         /* Refresh LVGL camera canvas */
         ronda_ui_notify_camera_frame();
 
-        /* High-priority SNAP & SCAN request */
+        /* High-priority SNAP & SCAN request (snap-only Wi-Fi upload) */
         if (s_snap_requested) {
             s_snap_requested = false;
             ronda_state_set_scan_progress(true, "Scanning Malaysian Law...");
@@ -275,27 +271,12 @@ static void ronda_cam_task(void *arg)
             int jpeg_size = 0;
             if (encode_rgb565_to_jpeg(SNAP_JPEG_QUALITY, &jpeg_size) == ESP_OK) {
                 (void)ronda_net_submit_snap_jpeg(s_jpeg_work_buf, (size_t)jpeg_size);
-                last_preview_upload = xTaskGetTickCount();
             } else {
                 ronda_state_set_scan_result("Encode Failed", "Could not compress JPEG evidence", "ERROR");
                 ronda_state_set_camera(true, "LIVE");
                 ronda_ui_request_refresh();
             }
             continue;
-        }
-
-        /* Stream live preview JPEG to localhost:3000 every ~1.2s */
-        TickType_t now = xTaskGetTickCount();
-        if ((now - last_preview_upload) >= pdMS_TO_TICKS(PREVIEW_UPLOAD_PERIOD_MS)) {
-            ronda_state_t st;
-            ronda_state_get(&st);
-            if (st.wifi_connected && !st.scan_in_progress && !ronda_net_is_preview_busy()) {
-                int jpeg_size = 0;
-                if (encode_rgb565_to_jpeg(PREVIEW_JPEG_QUALITY, &jpeg_size) == ESP_OK) {
-                    (void)ronda_net_submit_preview_jpeg(s_jpeg_work_buf, (size_t)jpeg_size);
-                }
-            }
-            last_preview_upload = now;
         }
     }
 }
